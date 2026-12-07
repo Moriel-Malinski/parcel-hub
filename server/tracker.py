@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from . import db, settings
 from . import statuses as S
 from .detect import guess_carrier, normalize
-from . import carriers
+from . import carriers, email_tracking
 from .providers import ProviderError, TrackResult, get_providers
 
 log = logging.getLogger("parcelhub")
@@ -101,6 +101,8 @@ def _apply(pkg: dict, res: TrackResult, provider_name: str) -> None:
              res.eta_from, res.eta_to, res.origin_country, res.dest_country,
              provider_name, now, delivered_at, 1 if changed and pkg["status"] != S.PENDING else 0,
              now, pkg["id"]))
+    # Email steps (and other sources) may be newer than what the provider knows.
+    email_tracking.recompute(pkg["id"])
 
 
 def refresh(ids: list[int] | None = None) -> dict:

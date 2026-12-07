@@ -10,9 +10,10 @@ import imaplib
 import logging
 import re
 from email.header import decode_header, make_header
+from datetime import timezone
 from email.utils import parseaddr, parsedate_to_datetime
 
-from . import db, settings, tracker
+from . import db, email_tracking, settings, tracker
 from .detect import DETECTOR_VERSION, find_tracking_numbers
 
 log = logging.getLogger("parcelhub")
@@ -20,7 +21,8 @@ log = logging.getLogger("parcelhub")
 SEARCH_WORDS = [
     "tracking", "shipped", "shipment", "dispatched", '"on its way"', '"out for delivery"',
     "delivery", "parcel", "package", "aliexpress", "temu", "shein", "amazon", "ebay", "iherb",
-    "משלוח", "מעקב", "נשלח", "חבילה", "ההזמנה", "דואר",
+    "משלוח", "מעקב", "נשלח", "חבילה", "ההזמנה", "דואר", "נמסרה", "איסוף", "מכס", "שליח",
+    '"out for delivery"', "delivered", "pickup", "customs", "order",
 ]
 MAX_MESSAGES = 300
 
@@ -107,7 +109,7 @@ def scan(days: int | None = None) -> dict:
             c.execute("DELETE FROM scanned_emails")
         db.kv_set("detector_version", DETECTOR_VERSION)
 
-    added, seen_msgs = [], 0
+    added, seen_msgs, steps = [], 0, 0
     try:
         imap = imaplib.IMAP4_SSL("imap.gmail.com", 993)
         imap.login(address.strip(), clean_password(password))
@@ -137,15 +139,22 @@ def scan(days: int | None = None) -> dict:
             subject = _decode(msg.get("Subject"))
             text = subject + "\n" + _body_text(msg)
             try:
-                order_date = parsedate_to_datetime(msg.get("Date")).date().isoformat()
+                sent = parsedate_to_datetime(msg.get("Date")).astimezone(timezone.utc).replace(microsecond=0)
+                when, order_date = sent.isoformat(), sent.date().isoformat()
             except Exception:
-                order_date = None
+                when = order_date = None
+            store = _store_name(msg.get("From", ""))
+            pkg_ids = []
             for number in find_tracking_numbers(text):
                 pkg, created = tracker.add_package(
-                    number, title=subject[:120] or None, store=_store_name(msg.get("From", "")),
+                    number, title=subject[:120] or None, store=store,
                     source="gmail", email_subject=subject[:200], order_date=order_date)
+                pkg_ids.append(pkg["id"])
                 if created:
                     added.append(pkg["id"])
+            # Turn "shipped / arrived / out for delivery / delivered" emails into journey steps.
+            steps += email_tracking.handle_email(subject=subject, text=text, when=when, store=store,
+                                                 package_ids=pkg_ids)
             with db.tx() as c:
                 c.execute("INSERT OR IGNORE INTO scanned_emails(message_id, scanned_at) VALUES(?, ?)",
                           (mid, db.now_iso()))
@@ -159,4 +168,4 @@ def scan(days: int | None = None) -> dict:
     db.kv_set("last_gmail_error", None)
     if added:
         tracker.refresh_async(added)
-    return {"ok": True, "emails_checked": seen_msgs, "added": len(added)}
+    return {"ok": True, "emails_checked": seen_msgs, "added": len(added), "steps": steps}

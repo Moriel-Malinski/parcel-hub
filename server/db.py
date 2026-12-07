@@ -91,7 +91,16 @@ def conn() -> sqlite3.Connection:
         if _conn is None:
             _conn = _connect()
             _conn.executescript(SCHEMA)
+            _migrate(_conn)
         return _conn
+
+
+def _migrate(c: sqlite3.Connection) -> None:
+    """Add columns introduced after the first release; existing data is kept."""
+    cols = {r[1] for r in c.execute("PRAGMA table_info(packages)")}
+    if "order_ref" not in cols:
+        c.execute("ALTER TABLE packages ADD COLUMN order_ref TEXT")
+    c.commit()
 
 
 @contextmanager

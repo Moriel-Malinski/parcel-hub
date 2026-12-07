@@ -16,6 +16,7 @@ ParcelHub puts them together:
 - **Estimated arrival** and days since you ordered.
 - **"Stuck" warning** when a package hasn't moved for a week.
 - **Gmail import**: reads shipping emails and adds the tracking numbers by itself.
+- **Tracking from email**: "shipped", "arrived", "out for delivery", "ready for pickup" and "delivered" emails from shops and couriers become steps in the package's journey, linked by tracking number or order number. Works even for carriers no tracking service knows.
 - **Ask your AI assistant**: a built-in plugin (MCP server) lets Claude, Cursor and other assistants answer "when is my AliExpress order coming?" from your ParcelHub. See [docs/AI_AGENTS.md](docs/AI_AGENTS.md).
 - **Paste anything**: paste an SMS or email and it picks out the tracking numbers.
 - **15 languages** (English, Hebrew, Arabic, Russian, Ukrainian, Spanish, French, German, Italian, Portuguese, Turkish, Hindi, Chinese, Japanese, Korean), right-to-left aware, light and dark mode.
