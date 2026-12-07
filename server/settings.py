@@ -24,7 +24,7 @@ DEFAULTS = {
     "gmail_scan_days": 30,
     "gmail_auto_scan": True,
     "refresh_hours": 6,
-    "language": "he",
+    "language": "en",
     "password_hash": "",
 }
 

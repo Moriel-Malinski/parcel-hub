@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, db, gmail, settings, tracker
+from . import __version__, db, gmail, netinfo, settings, tracker
 from .detect import find_tracking_numbers
 from .providers import get_provider
 
@@ -330,6 +330,29 @@ def gmail_scan(days: int | None = None):
     if not res.get("ok"):
         raise HTTPException(400, res.get("error", "Scan failed"))
     return res
+
+
+# ---------------- addresses & QR ----------------
+
+@app.get("/api/info")
+def info(request: Request):
+    port = request.url.port or (443 if request.url.scheme == "https" else 80)
+    data = netinfo.addresses(port)
+    data["version"] = __version__
+    data["current"] = str(request.base_url).rstrip("/")
+    return data
+
+
+@app.get("/api/qr")
+def qr(text: str):
+    import io
+
+    import segno
+    if len(text) > 300:
+        raise HTTPException(400, "Too long")
+    buf = io.BytesIO()
+    segno.make(text, error="m").save(buf, kind="svg", scale=6, border=2, dark="#1d1f23", light="#ffffff")
+    return Response(buf.getvalue(), media_type="image/svg+xml")
 
 
 # ---------------- web app ----------------

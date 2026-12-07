@@ -21,4 +21,5 @@ if (-not (Test-Path $venvPy)) {
 }
 if (Test-Path $venvPy) { $run = @($venvPy) } else { Write-Host "Using your main Python."; $run = $py }
 & $run[0] $run[1..9] -m pip install -q --disable-pip-version-check --no-cache-dir -r requirements.txt
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "make-shortcut.ps1")
 & $run[0] $run[1..9] run.py @args

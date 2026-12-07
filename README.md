@@ -19,8 +19,9 @@ ParcelHub puts them together:
 - **"Stuck" warning** when a package hasn't moved for a week.
 - **Gmail import**: reads shipping emails and adds the tracking numbers by itself.
 - **Paste anything**: paste an SMS or email and it picks out the tracking numbers.
-- **Hebrew and English**, right-to-left aware, light and dark mode.
-- **Installable** on your phone's home screen (it's a PWA), no app store needed.
+- **15 languages** (English, עברית, العربية, Русский, Українська, Español, Français, Deutsch, Italiano, Português, Türkçe, हिन्दी, 中文, 日本語, 한국어), right-to-left aware, light and dark mode.
+- **Step-by-step Getting started guide** and Help page built into the app.
+- **On your screen**: install it as an app on your computer (own window and icon), a Desktop icon on Windows, and a QR code to open it on your phone. No app store needed.
 - **Private by design**: your data stays in one SQLite file on your computer. No account, no cloud, no tracking.
 
 ## How it works
@@ -79,6 +80,18 @@ The window shows something like:
 4. On your phone (same Wi-Fi), open the "Phone on Wi-Fi" address and choose **Add to Home screen**.
 
 > On Windows, the first run may show a firewall prompt. Allow **Private networks** so your phone can connect.
+
+## Updating
+
+Your settings, keys and packages live in the `data` folder, and updates never touch it.
+
+**Windows**: download the new `parcel-hub.zip`, then in the `parcel-hub` folder run:
+```powershell
+.\update.ps1
+```
+It backs up `data` to `%USERPROFILE%\parcel-hub-backups\` first, then replaces only the code (never `data`, `.env` or `.venv`). Restart ParcelHub afterwards.
+
+**With git**: `git pull`, then restart.
 
 ## Use it away from home (Tailscale)
 

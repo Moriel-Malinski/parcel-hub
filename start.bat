@@ -19,6 +19,7 @@ if exist ".venv\Scripts\python.exe" (
   set "RUN=%PY%"
 )
 %RUN% -m pip install -q --disable-pip-version-check --no-cache-dir -r requirements.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0make-shortcut.ps1"
 %RUN% run.py %*
 pause
 exit /b

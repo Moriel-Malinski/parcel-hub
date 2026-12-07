@@ -4,21 +4,37 @@
 
   // ---------- helpers ----------
   const $app = document.getElementById("app");
-  const state = { lang: localStorage.getItem("ph_lang") || "he", packages: [], provider: null, lastRefresh: null, q: "" };
+  const state = { lang: localStorage.getItem("ph_lang") || "en", packages: [], provider: null, lastRefresh: null, q: "",
+    installPrompt: null, guideStep: parseInt(localStorage.getItem("ph_guide_step") || "1", 10) };
 
   const T = (key, vars = {}) => {
-    const dict = I18N[state.lang] || I18N.en;
-    let s = dict[key] ?? I18N.en[key] ?? key;
+    const dict = I18N.dicts[state.lang] || {};
+    let s = dict[key] ?? (I18N.dicts.en || {})[key] ?? key;
     for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
     return s;
   };
+  const isRTL = () => I18N.meta(state.lang).dir === "rtl";
+  const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+  // Chrome / Edge / Android offer "install" through this event.
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); state.installPrompt = e; });
+  window.addEventListener("appinstalled", () => { state.installPrompt = null; toast(T("installed")); });
+  async function promptInstall() {
+    if (!state.installPrompt) return false;
+    state.installPrompt.prompt();
+    await state.installPrompt.userChoice.catch(() => null);
+    state.installPrompt = null;
+    return true;
+  }
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const locale = () => (state.lang === "he" ? "he-IL" : "en-GB");
+  const locale = () => I18N.meta(state.lang).locale;
 
   function applyLang() {
     document.documentElement.lang = state.lang;
-    document.documentElement.dir = T("dir");
+    document.documentElement.dir = I18N.meta(state.lang).dir;
   }
+  const langSelect = (id) => `<select id="${id}" aria-label="Language">${LANGS.map((l) =>
+    `<option value="${l.code}" ${l.code === state.lang ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select>`;
 
   async function api(path, opts = {}) {
     const res = await fetch(path, {
@@ -82,6 +98,9 @@
   const ICON = {
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.34.4.62.73.79.32.15.67.21 1 .21H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>',
     box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>',
@@ -114,6 +133,8 @@
     try {
       if (h === "#/login") return renderAuth();
       if (h.startsWith("#/p/")) return await renderDetail(parseInt(h.slice(4), 10));
+      if (h === "#/guide") return await renderGuide();
+      if (h === "#/help") return renderHelp();
       if (h === "#/add") return renderAdd();
       if (h === "#/settings") return await renderSettings();
       if (h === "#/archive") return await renderList(true);
@@ -140,32 +161,38 @@
             <input name="password" type="password" autocomplete="${setup ? "new-password" : "current-password"}" required minlength="${setup ? 6 : 1}"></label>
           <button class="btn primary block">${esc(setup ? T("create") : T("login"))}</button>
         </form>
-        <p class="small" style="margin-top:20px"><a href="#" id="langToggle">${state.lang === "he" ? "English" : "עברית"}</a></p>
+        <div style="margin-top:20px;max-width:200px;margin-inline:auto">${langSelect("authLang")}</div>
       </div>`;
-    document.getElementById("langToggle").onclick = (e) => { e.preventDefault(); setLang(state.lang === "he" ? "en" : "he"); };
+    document.getElementById("authLang").onchange = (e) => setLang(e.target.value);
     document.getElementById("authForm").onsubmit = async (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
       try {
-        if (setup) await api("/api/setup", { method: "POST", body: { code: f.get("code"), password: f.get("password") } });
-        else await api("/api/login", { method: "POST", body: { password: f.get("password") } });
+        if (setup) {
+          await api("/api/setup", { method: "POST", body: { code: f.get("code"), password: f.get("password") } });
+          api("/api/settings", { method: "PUT", body: { language: state.lang } }).catch(() => {});
+          state.guideStep = 1;
+          return route("#/guide");
+        }
+        await api("/api/login", { method: "POST", body: { password: f.get("password") } });
         route("#/");
       } catch (err) { toast(err.message); }
     };
     $app.querySelector("input").focus();
   }
 
-  function setLang(l) {
+  async function setLang(l, { rerender = true } = {}) {
+    try { await I18N.load(l); } catch (e) { toast(e.message); return; }
     state.lang = l;
     localStorage.setItem("ph_lang", l);
-    render();
+    if (rerender) render();
   }
 
   // ---------- list ----------
   function topBar(title, { back = false, right = "" } = {}) {
     return `
       <header class="top"><div class="top-row">
-        ${back ? `<button class="icon-btn" data-back aria-label="${esc(T("back"))}" style="${T("dir") === "rtl" ? "transform:scaleX(-1)" : ""}">${ICON.back}</button>` : ""}
+        ${back ? `<button class="icon-btn" data-back aria-label="${esc(T("back"))}" style="${isRTL() ? "transform:scaleX(-1)" : ""}">${ICON.back}</button>` : ""}
         <div class="brand">${back ? "" : '<img src="/icon.svg" alt="">'}<span>${esc(title)}</span></div>
         <div class="spacer"></div>${right}
       </div></header>`;
@@ -206,21 +233,24 @@
 
     const right = archived ? "" : `
       <button class="icon-btn" id="refreshBtn" aria-label="${esc(T("refresh_all"))}">${ICON.refresh}</button>
-      <a class="icon-btn" href="#/settings" aria-label="${esc(T("settings"))}">${ICON.gear}</a>`;
+      <button class="icon-btn" id="menuBtn" aria-label="${esc(T("menu"))}">${ICON.menu}</button>`;
 
     $app.innerHTML = `
       <div class="wrap">
         ${topBar(archived ? T("archived") : T("app_name"), { back: archived, right })}
         ${!archived ? `<div class="sub">${esc(T("updated"))} ${esc(rel(state.lastRefresh))}</div>` : ""}
-        ${state.provider === "demo" && !archived ? `<div class="banner">${esc(T("demo_banner"))} <a href="#/settings">${esc(T("settings"))}</a></div>` : ""}
+        ${state.provider === "demo" && !archived ? `<div class="banner">${esc(T("demo_banner"))} <a href="#/guide" data-guide="2">${esc(T("getting_started"))}</a></div>` : ""}
         ${state.packages.length > 4 ? `<input class="search" id="q" type="search" placeholder="${esc(T("search"))}" value="${esc(state.q)}">` : ""}
         <div id="list"></div>
         ${!archived ? `<p class="small" style="text-align:center;margin-top:28px"><a href="#/archive">${esc(T("archived"))}</a></p>` : ""}
       </div>
       ${!archived ? `<a class="fab" href="#/add">${ICON.plus}<span>${esc(T("add"))}</span></a>` : ""}`;
     wireBack();
+    $app.querySelectorAll("[data-guide]").forEach((a) => (a.onclick = () => { state.guideStep = +a.dataset.guide; }));
     drawList(archived);
 
+    const mb = document.getElementById("menuBtn");
+    if (mb) mb.onclick = openMenu;
     const q = document.getElementById("q");
     if (q) q.oninput = () => { state.q = q.value; drawList(archived); };
     const rb = document.getElementById("refreshBtn");
@@ -242,7 +272,8 @@
       !q || [p.title, p.store, p.tracking_number, p.carrier, p.last_event].some((v) => (v || "").toLowerCase().includes(q)));
 
     if (!items.length) {
-      list.innerHTML = `<div class="empty"><img src="/icon.svg" alt=""><h2>${esc(T("empty_title"))}</h2><p>${esc(T("empty_hint"))}</p></div>`;
+      list.innerHTML = `<div class="empty"><img src="/icon.svg" alt=""><h2>${esc(T("empty_title"))}</h2><p>${esc(T("empty_hint"))}</p>
+        ${archived ? "" : `<a class="btn" href="#/guide">${esc(T("getting_started"))}</a>`}</div>`;
       return;
     }
     if (archived) { list.innerHTML = items.map(card).join(""); return; }
@@ -412,10 +443,7 @@
 
         <section class="panel">
           <h3>${esc(T("language"))}</h3>
-          <div class="row">
-            <button class="btn ${state.lang === "he" ? "primary" : ""}" data-lang="he">עברית</button>
-            <button class="btn ${state.lang === "en" ? "primary" : ""}" data-lang="en">English</button>
-          </div>
+          ${langSelect("setLang")}
         </section>
 
         <section class="panel">
@@ -465,15 +493,15 @@
             <button class="btn danger" id="logoutBtn">${esc(T("logout"))}</button>
           </div>
         </section>
-        <p class="muted small" style="text-align:center">ParcelHub · <a href="https://github.com/Moriel-Malinski/parcel-hub" id="ghLink" target="_blank" rel="noopener noreferrer">GitHub</a></p>
+        <p class="muted small" style="text-align:center"><a href="#/guide">${esc(T("getting_started"))}</a> · <a href="#/help">${esc(T("help"))}</a> · <a href="https://github.com/Moriel-Malinski/parcel-hub" id="ghLink" target="_blank" rel="noopener noreferrer">GitHub</a></p>
       </div>`;
     wireBack();
 
     document.getElementById("provider").value = s.provider || "auto";
-    $app.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = async () => {
-      setLang(b.dataset.lang);
-      api("/api/settings", { method: "PUT", body: { language: b.dataset.lang } }).catch(() => {});
-    }));
+    document.getElementById("setLang").onchange = (e) => {
+      setLang(e.target.value);
+      api("/api/settings", { method: "PUT", body: { language: e.target.value } }).catch(() => {});
+    };
     $app.querySelectorAll("[data-clear]").forEach((b) => (b.onclick = async () => {
       await api("/api/settings", { method: "PUT", body: { [b.dataset.clear]: "" } });
       toast(T("saved")); renderSettings();
@@ -523,12 +551,208 @@
     }).catch(() => {});
   }
 
+  // ---------- menu ----------
+  function openMenu() {
+    const canInstall = !!state.installPrompt && !isStandalone();
+    const el = document.createElement("div");
+    el.className = "sheet-backdrop";
+    el.innerHTML = `
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(T("menu"))}">
+        <div class="sheet-head"><b>${esc(T("menu"))}</b><button class="icon-btn" data-close aria-label="${esc(T("close"))}">✕</button></div>
+        <a class="sheet-item" href="#/guide" data-go>🧭 <span>${esc(T("getting_started"))}</span></a>
+        <a class="sheet-item" href="#/add" data-go>➕ <span>${esc(T("add_title"))}</span></a>
+        ${canInstall ? `<button class="sheet-item" id="mInstall">📲 <span>${esc(T("install_app"))}</span></button>` : ""}
+        <a class="sheet-item" href="#/settings" data-go>⚙️ <span>${esc(T("settings"))}</span></a>
+        <a class="sheet-item" href="#/archive" data-go>🗄️ <span>${esc(T("archived"))}</span></a>
+        <a class="sheet-item" href="#/help" data-go>❓ <span>${esc(T("help"))}</span></a>
+        <label class="sheet-item">🌐 <span class="grow">${esc(T("language"))}</span>${langSelect("mLang")}</label>
+        <button class="sheet-item danger" id="mLogout">↩ <span>${esc(T("logout"))}</span></button>
+      </div>`;
+    const close = () => { el.remove(); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+    el.onclick = (e) => { if (e.target === el || e.target.closest("[data-close]") || e.target.closest("[data-go]")) close(); };
+    document.body.appendChild(el);
+    el.querySelector("[data-go]").onclick = () => { state.guideStep = 1; };
+    el.querySelector("#mLang").onchange = (e) => {
+      close(); setLang(e.target.value);
+      api("/api/settings", { method: "PUT", body: { language: e.target.value } }).catch(() => {});
+    };
+    el.querySelector("#mLogout").onclick = async () => { close(); await api("/api/logout", { method: "POST" }); route("#/login"); };
+    const mi = el.querySelector("#mInstall");
+    if (mi) mi.onclick = async () => { close(); await promptInstall(); };
+    el.querySelector(".sheet-item").focus();
+  }
+
+  // ---------- getting started guide ----------
+  const GUIDE_STEPS = 5;
+
+  async function renderGuide() {
+    const step = Math.min(Math.max(state.guideStep || 1, 1), GUIDE_STEPS + 1);
+    state.guideStep = step;
+    localStorage.setItem("ph_guide_step", String(step));
+    const [s, pk, info] = await Promise.all([api("/api/settings"), api("/api/packages"), api("/api/info")]);
+    const done = {
+      1: true,
+      2: s.active_provider !== "demo",
+      3: !!(s.gmail_address && s.gmail_app_password_set),
+      4: pk.packages.length > 0,
+      5: isStandalone(),
+    };
+    const go = (n) => { state.guideStep = n; renderGuide(); window.scrollTo(0, 0); };
+    const ok = (text) => `<div class="ok-box">${ICON.check}<span>${esc(text)}</span></div>`;
+    const steps = (...keys) => `<ol class="howto">${keys.map((k) => `<li>${esc(T(k))}</li>`).join("")}</ol>`;
+    const ext = (href, label) => `<a class="btn" href="${href}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
+
+    let body = "";
+    if (step === 1) {
+      body = `<p>${esc(T("g1_text"))}</p>${langSelect("gLang")}`;
+    } else if (step === 2) {
+      body = `<p>${esc(T("g2_text"))}</p>
+        ${done[2] ? ok(T("g2_done", { p: s.active_provider })) : ""}
+        ${steps("g2_s1", "g2_s2", "g2_s3")}
+        <div class="row">${ext("https://api.17track.net", T("g2_open"))}</div>
+        <label class="field"><span>17TRACK API key</span>
+          <input id="gKey" type="password" class="mono" autocomplete="off" placeholder="${esc(s.seventeentrack_key_set ? T("key_saved") : T("key_empty"))}"></label>
+        <button class="btn primary" id="gKeySave">${esc(T("save"))}</button>`;
+    } else if (step === 3) {
+      body = `<p>${esc(T("g3_text"))}</p>
+        ${done[3] ? ok(T("g3_done")) : ""}
+        ${steps("g3_s1", "g3_s2", "g3_s3")}
+        <div class="row">${ext("https://myaccount.google.com/apppasswords", T("g3_open"))}</div>
+        <label class="field"><span>${esc(T("gmail_address"))}</span>
+          <input id="gMail" type="email" class="mono" value="${esc(s.gmail_address || "")}" placeholder="you@gmail.com"></label>
+        <label class="field"><span>${esc(T("app_password"))}</span>
+          <input id="gPass" type="password" class="mono" autocomplete="off" placeholder="${esc(s.gmail_app_password_set ? T("key_saved") : "xxxx xxxx xxxx xxxx")}"></label>
+        <button class="btn primary" id="gMailSave">${esc(T("save"))} + ${esc(T("test"))}</button>`;
+    } else if (step === 4) {
+      body = `<p>${esc(T("g4_text"))}</p>
+        ${done[4] ? ok(T("g4_done", { n: pk.packages.length })) : ""}
+        <div class="row">
+          <a class="btn primary" href="#/add">＋ ${esc(T("add_title"))}</a>
+          ${done[3] ? `<button class="btn" id="gScan">${esc(T("scan_now"))}</button>` : ""}
+        </div>`;
+    } else if (step === 5) {
+      const phone = info.wifi[0];
+      const away = info.tailscale[0];
+      body = `
+        <h3>💻 ${esc(T("g5_pc"))}</h3>
+        ${isStandalone() ? ok(T("using_installed")) : `
+          <p>${esc(T("g5_pc_text"))}</p>
+          ${state.installPrompt ? `<button class="btn primary" id="gInstall">📲 ${esc(T("install_app"))}</button>` : ""}
+          <p class="muted small">${esc(T("g5_pc_manual"))}</p>`}
+        <hr>
+        <h3>📱 ${esc(T("g5_phone"))}</h3>
+        <p>${esc(T("g5_phone_text"))}</p>
+        ${phone ? `<div class="qr"><img src="/api/qr?text=${encodeURIComponent(phone)}" alt="QR" width="180" height="180"><div class="mono">${esc(phone)}</div></div>` : ""}
+        <ul class="howto"><li>${esc(T("g5_android"))}</li><li>${esc(T("g5_iphone"))}</li></ul>
+        <hr>
+        <h3>🌍 ${esc(T("g5_away"))}</h3>
+        <p>${esc(T("g5_away_text"))}</p>
+        ${away ? `<div class="qr"><img src="/api/qr?text=${encodeURIComponent(away)}" alt="QR" width="180" height="180"><div class="mono">${esc(away)}</div><div class="mono muted small">${esc(info.tailscale_name)}</div></div>`
+               : `<p class="muted">${esc(T("g5_no_ts"))}</p>`}
+        <div class="row">${ext("https://tailscale.com/download", "Tailscale")} ${ext("https://github.com/Moriel-Malinski/parcel-hub/blob/main/docs/TAILSCALE.md", T("g5_more"))}</div>`;
+    }
+
+    const dots = Array.from({ length: GUIDE_STEPS }, (_, i) => i + 1).map((n) =>
+      `<button class="gdot ${n === step ? "now" : ""} ${done[n] && n < 6 ? "done" : ""}" data-step="${n}" aria-label="${esc(T("step_n", { n, t: GUIDE_STEPS }))}">${done[n] && n !== step ? ICON.check : n}</button>`).join("");
+
+    $app.innerHTML = `
+      <div class="wrap">
+        ${topBar(T("getting_started"), { back: true })}
+        ${step <= GUIDE_STEPS ? `
+          <p class="muted small">${esc(T("guide_intro"))}</p>
+          <div class="gdots">${dots}</div>
+          <section class="panel guide">
+            <div class="muted small">${esc(T("step_n", { n: step, t: GUIDE_STEPS }))}</div>
+            <h2>${esc(T(`g${step}_title`))}</h2>
+            ${body}
+          </section>
+          <div class="row guide-nav">
+            ${step > 1 ? `<button class="btn" id="gPrev">${esc(T("back"))}</button>` : ""}
+            <span class="spacer"></span>
+            ${step < GUIDE_STEPS && !done[step] && step > 1 ? `<button class="btn" id="gSkip">${esc(T("skip"))}</button>` : ""}
+            <button class="btn primary" id="gNext">${esc(step === GUIDE_STEPS ? T("finish") : T("next"))}</button>
+          </div>` : `
+          <section class="panel guide" style="text-align:center">
+            <img src="/icon.svg" alt="" width="84">
+            <h2>${esc(T("guide_done_title"))}</h2>
+            <p>${esc(T("guide_done_text"))}</p>
+            <a class="btn primary" href="#/">${esc(T("app_name"))}</a>
+          </section>`}
+      </div>`;
+    wireBack();
+
+    $app.querySelectorAll("[data-step]").forEach((b) => (b.onclick = () => go(+b.dataset.step)));
+    const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+    bind("gPrev", () => go(step - 1));
+    bind("gSkip", () => go(step + 1));
+    bind("gNext", () => go(step + 1));
+    const gl = document.getElementById("gLang");
+    if (gl) gl.onchange = async (e) => {
+      await setLang(e.target.value, { rerender: false });
+      api("/api/settings", { method: "PUT", body: { language: e.target.value } }).catch(() => {});
+      applyLang(); renderGuide();
+    };
+    bind("gKeySave", async () => {
+      const v = document.getElementById("gKey").value.trim();
+      if (!v) return;
+      try {
+        await api("/api/settings", { method: "PUT", body: { seventeentrack_key: v, provider: "auto" } });
+        api("/api/refresh", { method: "POST" }).catch(() => {});
+        toast(T("saved")); renderGuide();
+      } catch (e) { toast(e.message); }
+    });
+    bind("gMailSave", async () => {
+      const pass = document.getElementById("gPass").value.trim();
+      try {
+        await api("/api/settings", { method: "PUT", body: { gmail_address: document.getElementById("gMail").value, gmail_app_password: pass || null } });
+        await api("/api/gmail/test", { method: "POST" });
+        toast(T("gmail_ok")); renderGuide();
+      } catch (e) { toast(e.message); }
+    });
+    bind("gScan", async (e) => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = T("scanning");
+      try {
+        const r = await api("/api/gmail/scan", { method: "POST" });
+        toast(T("scan_result", { e: r.emails_checked, a: r.added }));
+      } catch (err) { toast(err.message); }
+      renderGuide();
+    });
+    bind("gInstall", async () => { await promptInstall(); renderGuide(); });
+  }
+
+  // ---------- help ----------
+  function renderHelp() {
+    const statuses = ["ready_for_pickup", "out_for_delivery", "customs", "in_transit", "info_received", "not_found", "pending", "exception", "expired", "delivered"];
+    $app.innerHTML = `
+      <div class="wrap">
+        ${topBar(T("help"), { back: true })}
+        <section class="panel">
+          <div class="row"><a class="btn primary" href="#/guide">🧭 ${esc(T("getting_started"))}</a></div>
+        </section>
+        <section class="panel">
+          <h3>${esc(T("help_statuses"))}</h3>
+          <dl class="legend">${statuses.map((st) => `<dt>${statusPill(st)}</dt><dd>${esc(T("h_" + st))}</dd>`).join("")}</dl>
+        </section>
+        <section class="panel">
+          <h3>${esc(T("help_faq"))}</h3>
+          ${[1, 2, 3, 4, 5].map((n) => `<details class="faq"><summary>${esc(T("q" + n))}</summary><p>${esc(T("a" + n))}</p></details>`).join("")}
+        </section>
+      </div>`;
+    wireBack();
+    $app.querySelector('a[href="#/guide"]').onclick = () => { state.guideStep = 1; };
+  }
+
   // ---------- boot ----------
   async function boot() {
-    applyLang();
+    try { await I18N.load("en"); } catch { /* offline: keys show */ }
     try {
       const st = await api("/api/status");
       if (!localStorage.getItem("ph_lang") && st.language) state.lang = st.language;
+      if (!LANGS.some((l) => l.code === state.lang)) state.lang = "en";
+      await setLang(state.lang, { rerender: false });
+      applyLang();
       if (!st.logged_in) return route("#/login");
     } catch (e) { toast(e.message); }
     render();
