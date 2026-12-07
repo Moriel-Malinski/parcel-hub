@@ -91,7 +91,7 @@
   "clear": "Kaldır",
   "quota": "Kalan kota",
   "get_free_key": "Ücretsiz anahtar al",
-  "provider_help": "17TRACK: ücretsiz hesapta başlangıç kotası var. Her yeni takip numarası bir birim kullanır; sonraki kontroller ücretsizdir. Ship24: ayda yaklaşık 10 ücretsiz gönderi.",
+  "provider_help": "17TRACK: ücretsiz hesap tek seferlik bir deneme kotasıyla gelir (yaklaşık 100 takip numarası). Her yeni numara bir birim; tekrar kontrol ücretsiz. Sonrası ücretli. Ship24: her ay yaklaşık 10 ücretsiz numara. ParcelHub birincisi bitince ikincisine geçer.",
   "gmail": "Gmail",
   "gmail_help": "ParcelHub takip numaralarını bulmak için kargo e-postalarını okur. Sadece okur; hiçbir şeyi değiştirmez veya göndermez. Bir Google uygulama şifresi gerekir.",
   "gmail_how": "Uygulama şifresi oluştur",
@@ -177,7 +177,7 @@
   "q4": "Verilerim nerede?",
   "a4": "Yalnızca bilgisayarında, uygulamanın yanındaki data klasöründe. Sadece takip numaraları, seçtiğin takip servisine gönderilir.",
   "q5": "Ücretli mi?",
-  "a5": "Hayır. Ücretsiz 17TRACK kotası her yeni numara için bir kez kullanılır. Teslim edilen kargoları silip yeniden eklemek yerine arşivle.",
+  "a5": "Çoğunlukla ücretsiz. 17TRACK'in ücretsiz denemesi toplamda yaklaşık 100 yeni numarayı kapsar, Ship24 ayda yaklaşık 10 verir ve doğrudan firmalar hiçbir şey tutmaz. Teslim edilen kargoları silip yeniden eklemek yerine arşivle; yeniden eklemek kotayı tekrar harcar.",
   "ai_agents": "Yapay zekâ ajanları",
   "ai_help": "Claude, Cursor veya başka bir yapay zekâ asistanının “AliExpress siparişim ne zaman gelir?” gibi soruları yanıtlamasını sağla. Bir token oluştur, sonra aşağıdaki ayarı asistanına yapıştır.",
   "token_name": "Token adı",
@@ -186,5 +186,12 @@
   "revoke": "İptal et",
   "no_tokens": "Henüz token yok.",
   "setup_guide": "Kurulum rehberi",
-  "claude_desktop_hint": "Claude Desktop: Ayarlar → Developer → Edit Config, bunu yapıştır ve Claude'u yeniden başlat."
+  "claude_desktop_hint": "Claude Desktop: Ayarlar → Developer → Edit Config, bunu yapıştır ve Claude'u yeniden başlat.",
+  "carriers": "Kargo firmaları",
+  "carriers_help": "ParcelHub, takip numarası eşleştiğinde bu firmalara doğrudan sorar. Bu ücretsizdir ve 17TRACK kotası harcamaz. Geri kalan her şey 17TRACK / Ship24 üzerinden gider.",
+  "add_carrier": "Kargo firması ekle",
+  "custom_carrier": "Senin · ",
+  "key_needed": "Ücretsiz anahtar gerekir",
+  "no_key": "Anahtarsız",
+  "quota_low": "17TRACK kotanda yalnızca {n} takip numarası kaldı. Yedek olarak Ayarlar'dan bir Ship24 anahtarı ekle."
 }

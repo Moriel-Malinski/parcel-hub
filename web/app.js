@@ -249,6 +249,17 @@
     $app.querySelectorAll("[data-guide]").forEach((a) => (a.onclick = () => { state.guideStep = +a.dataset.guide; }));
     drawList(archived);
 
+    if (!archived && state.provider === "17track") {
+      api("/api/provider").then((r) => {
+        const q = r.quota;
+        if (q && q.remaining != null && q.remaining <= 10) {
+          const b = document.createElement("div");
+          b.className = "banner warn";
+          b.textContent = T("quota_low", { n: q.remaining });
+          document.querySelector(".wrap .sub")?.after(b);
+        }
+      }).catch(() => {});
+    }
     const mb = document.getElementById("menuBtn");
     if (mb) mb.onclick = openMenu;
     const q = document.getElementById("q");
@@ -468,6 +479,12 @@
         </section>
 
         <section class="panel">
+          <h3>🚚 ${esc(T("carriers"))}</h3>
+          <p class="muted small">${esc(T("carriers_help"))} <a href="https://github.com/Moriel-Malinski/parcel-hub/blob/main/docs/CARRIERS.md" target="_blank" rel="noopener noreferrer">${esc(T("add_carrier"))}</a></p>
+          <div id="carrierList" class="small"></div>
+        </section>
+
+        <section class="panel">
           <h3>${esc(T("gmail"))}</h3>
           <p class="muted small">${esc(T("gmail_help"))} <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">${esc(T("gmail_how"))}</a></p>
           <label class="field"><span>${esc(T("gmail_address"))}</span>
@@ -559,6 +576,7 @@
     document.getElementById("logoutBtn").onclick = async () => { await api("/api/logout", { method: "POST" }); route("#/login"); };
 
     drawTokens();
+    drawCarriers();
     document.getElementById("tokCreate").onclick = async () => {
       try {
         const r = await api("/api/tokens", { method: "POST", body: { name: document.getElementById("tokName").value } });
@@ -582,6 +600,31 @@
     api("/api/provider").then((r) => {
       if (r.quota && r.quota.remaining != null) document.getElementById("quota").textContent = `· ${T("quota")}: ${r.quota.remaining}/${r.quota.total}`;
     }).catch(() => {});
+  }
+
+  async function drawCarriers() {
+    const box = document.getElementById("carrierList");
+    if (!box) return;
+    const { carriers, errors } = await api("/api/carriers");
+    box.innerHTML = carriers.map((c) => `
+      <div class="carrier-row">
+        <div class="row" style="justify-content:space-between">
+          <b>${esc(c.name)}</b>
+          <span class="tag">${c.custom ? esc(T("custom_carrier")) : ""}${c.needs_key ? (c.key_set ? "🔑 " + esc(T("key_saved")) : esc(T("key_needed"))) : esc(T("no_key"))}</span>
+        </div>
+        ${c.notes ? `<div class="muted">${esc(c.notes)}</div>` : ""}
+        ${c.needs_key ? `<div class="row" style="margin-top:6px">
+          <input class="grow mono" type="password" autocomplete="off" data-ckey="${esc(c.id)}" placeholder="${esc(c.key_set ? T("key_saved") : T("key_empty"))}">
+          <button class="btn small" data-csave="${esc(c.id)}">${esc(T("save"))}</button>
+          ${c.key_url ? `<a class="btn small" href="${esc(c.key_url)}" target="_blank" rel="noopener noreferrer">${esc(T("get_free_key"))} ↗</a>` : ""}
+        </div>` : ""}
+      </div>`).join("") + (errors.length ? `<div class="error-box">${errors.map(esc).join("<br>")}</div>` : "");
+    box.querySelectorAll("[data-csave]").forEach((b) => (b.onclick = async () => {
+      const id = b.dataset.csave;
+      const v = box.querySelector(`[data-ckey="${id}"]`).value.trim();
+      await api(`/api/carriers/${id}/key`, { method: "PUT", body: { key: v } });
+      toast(T("saved")); drawCarriers();
+    }));
   }
 
   async function drawTokens() {

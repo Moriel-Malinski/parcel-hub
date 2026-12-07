@@ -27,6 +27,17 @@ When the user asks to set up a tracking provider:
 3. Don't copy the key yourself. Ask the user to copy it from **Settings → Security → Access Key** and paste it into ParcelHub → Settings → Tracking data → Save.
 4. Confirm it works by checking that **Active now** says `17track` in ParcelHub Settings, or by calling `GET /api/provider` (it returns the provider name and quota, never the key).
 
+## Adding a carrier (direct connection)
+
+When the user asks to add a carrier, follow docs/CARRIERS.md:
+
+1. Find the carrier's tracking API: official developer docs first; otherwise the request its public tracking page makes. Don't bypass CAPTCHAs or logins.
+2. Copy `server/carriers/_template.py` to `custom_carriers/<id>.py` (personal) or `server/carriers/<id>.py` (to share). Ask the user which, if unclear.
+3. Use specific `patterns`, so other carriers' numbers aren't captured. Return `None` for unknown numbers.
+4. Test with a real number from the user: `python -m server.carriers <number>`. Run `python -m pytest -q`.
+5. If the API needs a key, the user enters it in Settings → Carriers. Never read, print or commit it.
+6. For shared carriers, add a row to the table in docs/CARRIERS.md, and ask before opening a pull request.
+
 ## Adding a provider
 
 Create `server/providers/<name>.py` with a `TrackingProvider` subclass (`fetch()`, and `register()` if the API needs numbers registered first), add it to `get_provider()` in `server/providers/__init__.py`, add a settings key in `server/settings.py`, and add the field to the Settings page.

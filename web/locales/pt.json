@@ -91,7 +91,7 @@
   "clear": "Remover",
   "quota": "Cota restante",
   "get_free_key": "Obter chave grátis",
-  "provider_help": "17TRACK: a conta gratuita inclui uma cota inicial. Cada código novo usa uma unidade; as verificações seguintes são grátis. Ship24: cerca de 10 envios grátis por mês.",
+  "provider_help": "17TRACK: a conta gratuita vem com uma cota de teste única (cerca de 100 códigos). Uma unidade por código novo; consultar de novo é grátis. Depois disso é pago. Ship24: cerca de 10 códigos grátis por mês. O ParcelHub passa para o segundo quando o primeiro acaba.",
   "gmail": "Gmail",
   "gmail_help": "O ParcelHub lê e-mails de envio para encontrar códigos de rastreio. Só lê; nunca altera nem envia nada. Você precisa de uma senha de app do Google.",
   "gmail_how": "Criar senha de app",
@@ -177,7 +177,7 @@
   "q4": "Onde ficam meus dados?",
   "a4": "Só no seu computador, na pasta data ao lado do app. Apenas os códigos de rastreio são enviados, para o serviço que você escolheu.",
   "q5": "É pago?",
-  "a5": "Não. A cota gratuita do 17TRACK é usada uma vez por código novo. Arquive as encomendas entregues em vez de excluir e adicionar de novo.",
+  "a5": "Quase sempre grátis. O teste grátis do 17TRACK cobre cerca de 100 códigos novos no total, o Ship24 dá cerca de 10 por mês e as transportadoras diretas não custam nada. Arquive as encomendas entregues em vez de excluir e adicionar de novo, porque adicionar de novo gasta cota outra vez.",
   "ai_agents": "Agentes de IA",
   "ai_help": "Deixe o Claude, o Cursor ou outro assistente de IA responder perguntas como “Quando chega meu pedido do AliExpress?”. Crie um token e cole a configuração abaixo no seu assistente.",
   "token_name": "Nome do token",
@@ -186,5 +186,12 @@
   "revoke": "Revogar",
   "no_tokens": "Nenhum token ainda.",
   "setup_guide": "Guia de configuração",
-  "claude_desktop_hint": "Claude Desktop: Configurações → Developer → Edit Config, cole isto e reinicie o Claude."
+  "claude_desktop_hint": "Claude Desktop: Configurações → Developer → Edit Config, cole isto e reinicie o Claude.",
+  "carriers": "Transportadoras",
+  "carriers_help": "O ParcelHub consulta essas transportadoras diretamente quando um código combina com elas. É grátis e não usa cota do 17TRACK. Todo o resto passa pelo 17TRACK / Ship24.",
+  "add_carrier": "Adicionar transportadora",
+  "custom_carrier": "Sua · ",
+  "key_needed": "Precisa de chave grátis",
+  "no_key": "Sem chave",
+  "quota_low": "Restam apenas {n} códigos na sua cota do 17TRACK. Adicione uma chave do Ship24 nas Configurações como reserva."
 }

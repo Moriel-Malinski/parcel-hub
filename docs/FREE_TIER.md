@@ -11,7 +11,7 @@ ParcelHub doesn't ship with a shared key. Each person uses their own free accoun
 2. In the dashboard, open **Settings → Security** and copy the **Access Key**.
 3. In ParcelHub: **Settings → Tracking data → 17TRACK API key** → paste → **Save**.
 
-How the quota works: registering a new tracking number uses one quota unit. After that, 17TRACK follows the parcel by itself and ParcelHub's checks are free. Deleting and re-adding the same number uses quota again, so prefer **Archive**.
+How the quota works: the free account comes with a **one-time trial quota** (about 100 tracking numbers), not a monthly one. After that it's paid. Registering a new number uses one unit; after that, 17TRACK follows the parcel by itself and ParcelHub's checks are free. Deleting and re-adding the same number uses quota again, so prefer **Archive**. ParcelHub warns you when 10 or fewer are left.
 
 Settings shows how much quota is left.
 
@@ -21,7 +21,7 @@ Settings shows how much quota is left.
 2. Copy the default API key from the dashboard.
 3. In ParcelHub: **Settings → Ship24 API key** → paste → **Save**.
 
-The free plan is small (about 10 shipments a month), so it works best as a backup.
+The free plan renews every month (about 10 shipments). Add it as a backup: ParcelHub switches to it automatically when 17TRACK fails or runs out.
 
 ## Which one is used?
 

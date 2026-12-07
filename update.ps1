@@ -3,7 +3,7 @@
 #   .\update.ps1                      uses the newest parcel-hub*.zip in your Downloads folder
 #   .\update.ps1 C:\path\to\file.zip  uses that zip
 #
-# Never touched: data\ (your password, API keys, Gmail app password, packages), .env, .venv\
+# Never touched: data\ (your password, API keys, Gmail app password, packages), .env, .venv\, custom_carriers\
 # A backup of data\ is made first in  %USERPROFILE%\parcel-hub-backups\
 param([string]$Zip)
 $ErrorActionPreference = "Stop"
@@ -36,7 +36,7 @@ $src = Join-Path $tmp "parcel-hub"
 if (-not (Test-Path $src)) { $src = $tmp }
 
 # 3. Copy the code over, skipping your data, settings and Python environment.
-robocopy $src $app /E /XD data .venv .git /XF .env /NFL /NDL /NJH /NJS /NP | Out-Null
+robocopy $src $app /E /XD data .venv .git custom_carriers /XF .env /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { Write-Host "Copy failed (robocopy code $LASTEXITCODE)." -ForegroundColor Red; return }
 Remove-Item -Recurse -Force $tmp
 

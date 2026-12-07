@@ -91,7 +91,7 @@
   "clear": "삭제",
   "quota": "남은 할당량",
   "get_free_key": "무료 키 받기",
-  "provider_help": "17TRACK: 무료 계정에 기본 할당량이 있어요. 새 운송장 번호마다 1개를 쓰고, 이후 조회는 무료예요. Ship24: 매달 약 10건 무료.",
+  "provider_help": "17TRACK: 무료 계정에 1회성 체험 할당량(운송장 약 100개)이 있어요. 새 번호마다 1개, 다시 조회는 무료. 그 후에는 유료예요. Ship24: 매달 약 10개 무료. 첫 번째가 다 떨어지면 ParcelHub가 두 번째로 바꿔요.",
   "gmail": "Gmail",
   "gmail_help": "ParcelHub는 배송 이메일을 읽어 운송장 번호를 찾아요. 읽기만 하고, 메일을 바꾸거나 보내지 않아요. Google 앱 비밀번호가 필요해요.",
   "gmail_how": "앱 비밀번호 만들기",
@@ -177,7 +177,7 @@
   "q4": "내 데이터는 어디에 있나요?",
   "a4": "내 컴퓨터에만, 앱 옆의 data 폴더에 있어요. 운송장 번호만 선택한 추적 서비스로 보내져요.",
   "q5": "비용이 드나요?",
-  "a5": "아니요. 17TRACK 무료 할당량은 새 운송장 번호마다 한 번만 쓰여요. 배송 완료된 택배는 삭제 후 다시 추가하지 말고 보관하세요.",
+  "a5": "대부분 무료예요. 17TRACK 무료 체험은 총 약 100개의 새 번호, Ship24는 매달 약 10개, 직접 연동 택배사는 무료예요. 배송 완료된 택배는 삭제 후 다시 추가하지 말고 보관하세요. 다시 추가하면 할당량을 또 써요.",
   "ai_agents": "AI 에이전트",
   "ai_help": "Claude, Cursor 같은 AI 어시스턴트가 “AliExpress 주문 언제 와?” 같은 질문에 답할 수 있게 해요. 토큰을 만든 다음 아래 설정을 어시스턴트에 붙여넣으세요.",
   "token_name": "토큰 이름",
@@ -186,5 +186,12 @@
   "revoke": "취소",
   "no_tokens": "아직 토큰이 없어요.",
   "setup_guide": "설정 가이드",
-  "claude_desktop_hint": "Claude Desktop: 설정 → Developer → Edit Config에서 이 내용을 붙여넣고 Claude를 다시 시작하세요."
+  "claude_desktop_hint": "Claude Desktop: 설정 → Developer → Edit Config에서 이 내용을 붙여넣고 Claude를 다시 시작하세요.",
+  "carriers": "택배사",
+  "carriers_help": "운송장 번호가 맞으면 ParcelHub가 이 택배사들에 직접 조회해요. 무료이고 17TRACK 할당량을 쓰지 않아요. 나머지는 17TRACK / Ship24로 조회해요.",
+  "add_carrier": "택배사 추가",
+  "custom_carrier": "내 것 · ",
+  "key_needed": "무료 키 필요",
+  "no_key": "키 필요 없음",
+  "quota_low": "17TRACK 할당량이 {n}개만 남았어요. 설정에서 Ship24 키를 예비로 추가하세요."
 }

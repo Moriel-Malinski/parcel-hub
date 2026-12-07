@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from . import __version__, db, gmail, netinfo, settings, tracker
 from .detect import find_tracking_numbers
+from . import carriers as carrier_registry
 from .providers import get_provider
 
 log = logging.getLogger("parcelhub")
@@ -347,6 +348,36 @@ def gmail_scan(days: int | None = None):
     if not res.get("ok"):
         raise HTTPException(400, res.get("error", "Scan failed"))
     return res
+
+
+# ---------------- direct carriers ----------------
+
+class KeyIn(BaseModel):
+    key: str = ""
+
+
+@app.get("/api/carriers")
+def list_carriers():
+    out = []
+    for c in carrier_registry.all_carriers(reload=True).values():
+        info = c.info()
+        info["key_set"] = bool(carrier_registry.key_for(c))
+        out.append(info)
+    return {"carriers": out, "errors": carrier_registry.load_errors()}
+
+
+@app.put("/api/carriers/{cid}/key")
+def set_carrier_key(cid: str, body: KeyIn, request: Request):
+    _cookie_only(request)
+    if cid not in carrier_registry.all_carriers():
+        raise HTTPException(404, "Unknown carrier")
+    keys = dict(settings.get("carrier_keys") or {})
+    if body.key.strip():
+        keys[cid] = body.key.strip()
+    else:
+        keys.pop(cid, None)
+    settings.update({"carrier_keys": keys})
+    return {"ok": True}
 
 
 # ---------------- search (used by the AI-agent plugin) ----------------

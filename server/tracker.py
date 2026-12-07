@@ -7,7 +7,8 @@ from datetime import datetime, timedelta, timezone
 from . import db, settings
 from . import statuses as S
 from .detect import guess_carrier, normalize
-from .providers import ProviderError, TrackResult, get_provider
+from . import carriers
+from .providers import ProviderError, TrackResult, get_providers
 
 log = logging.getLogger("parcelhub")
 _refresh_lock = threading.Lock()
@@ -116,42 +117,62 @@ def refresh(ids: list[int] | None = None) -> dict:
             db.kv_set("last_refresh", db.now_iso())
             return {"ok": True, "checked": 0}
 
-        provider = get_provider()
         errors: dict[str, str] = {}
-        try:
-            if provider.needs_register:
-                todo = [p["tracking_number"] for p in pkgs
-                        if not p["registered"] or p["provider"] != provider.name]
-                if todo:
-                    reg = provider.register(todo)
-                    with db.tx() as c:
-                        for num, err in reg.items():
-                            if err:
-                                errors[num] = err
-                            else:
-                                c.execute("UPDATE packages SET registered=1, provider=? WHERE tracking_number=?",
-                                          (provider.name, num))
-            numbers = [p["tracking_number"] for p in pkgs if p["tracking_number"] not in errors]
-            results = provider.fetch(numbers) if numbers else {}
-        except ProviderError as e:
-            log.warning("Provider error: %s", e)
-            with db.tx() as c:
-                for p in pkgs:
-                    c.execute("UPDATE packages SET last_error=?, last_checked=? WHERE id=?",
-                              (str(e), db.now_iso(), p["id"]))
-            return {"ok": False, "error": str(e)}
+        done: set[str] = set()
 
+        # 1. Carriers that can be asked directly (free, no aggregator quota).
         for p in pkgs:
             num = p["tracking_number"]
-            if num in results:
-                _apply(p, results[num], provider.name)
-            elif num in errors:
-                with db.tx() as c:
-                    c.execute("UPDATE packages SET last_error=?, last_checked=? WHERE id=?",
-                              (errors[num], db.now_iso(), p["id"]))
+            carrier, res = carriers.track_direct(num)
+            if res is not None:
+                _apply(p, res, f"carrier:{carrier.id}")
+                done.add(num)
+
+        # 2. Everything else through the aggregators, falling back to the next one on failure.
+        left = [p for p in pkgs if p["tracking_number"] not in done]
+        last_error = None
+        used = None
+        for provider in (get_providers() if left else []):
+            try:
+                if provider.needs_register:
+                    todo = [p["tracking_number"] for p in left
+                            if not p["registered"] or p["provider"] != provider.name]
+                    if todo:
+                        reg = provider.register(todo)
+                        with db.tx() as c:
+                            for num, err in reg.items():
+                                if err:
+                                    errors[num] = err
+                                else:
+                                    c.execute("UPDATE packages SET registered=1, provider=? WHERE tracking_number=?",
+                                              (provider.name, num))
+                numbers = [p["tracking_number"] for p in left if p["tracking_number"] not in errors]
+                results = provider.fetch(numbers) if numbers else {}
+            except ProviderError as e:
+                log.warning("Provider %s error: %s", provider.name, e)
+                last_error = f"{provider.name}: {e}"
+                errors.clear()
+                continue  # try the next aggregator
+            used = provider.name
+            for p in left:
+                if p["tracking_number"] in results:
+                    _apply(p, results[p["tracking_number"]], provider.name)
+                    done.add(p["tracking_number"])
+            break
+
+        with db.tx() as c:
+            for p in pkgs:
+                num = p["tracking_number"]
+                if num in done:
+                    continue
+                msg = errors.get(num) or last_error
+                if msg:
+                    c.execute("UPDATE packages SET last_error=?, last_checked=? WHERE id=?", (msg, db.now_iso(), p["id"]))
+        if used is None and last_error and not done:
+            return {"ok": False, "error": last_error}
         if not ids:
             db.kv_set("last_refresh", db.now_iso())
-        return {"ok": True, "checked": len(pkgs), "provider": provider.name, "errors": errors}
+        return {"ok": True, "checked": len(pkgs), "provider": used, "direct": len(done), "errors": errors}
     finally:
         _refresh_lock.release()
 

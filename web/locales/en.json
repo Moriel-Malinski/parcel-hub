@@ -91,7 +91,7 @@
   "clear": "Remove",
   "quota": "Quota left",
   "get_free_key": "Get a free key",
-  "provider_help": "17TRACK: a free account includes a starter quota. One unit is used per new tracking number; later checks are free. Ship24: about 10 free shipments a month.",
+  "provider_help": "17TRACK: a free account comes with a one-time trial quota (about 100 tracking numbers). One unit per new number; checking it again is free. After that it's paid. Ship24: about 10 free numbers every month. ParcelHub uses the second one when the first runs out.",
   "gmail": "Gmail",
   "gmail_help": "ParcelHub reads shipping emails to find tracking numbers. It only reads; it never changes or sends mail. You need a Google app password.",
   "gmail_how": "Create an app password",
@@ -176,8 +176,8 @@
   "a3": "Automatically every few hours (change it in Settings), and whenever you press Refresh.",
   "q4": "Where is my data?",
   "a4": "Only on your computer, in the data folder next to the app. Only tracking numbers are sent, to the tracking service you chose.",
-  "q5": "Does it cost money?",
-  "a5": "No. The free 17TRACK quota is used once per new tracking number. Archive delivered packages instead of deleting and re-adding them.",
+  "q5": "Is it free?",
+  "a5": "Mostly free. 17TRACK's free trial covers about 100 new tracking numbers in total, Ship24 gives about 10 a month, and direct carriers cost nothing. Archive delivered packages instead of deleting and re-adding them, since re-adding uses quota again.",
   "ai_agents": "AI agents",
   "ai_help": "Let Claude, Cursor or another AI assistant answer questions like “When is my AliExpress order coming?”. Create a token, then paste the setup below into your assistant.",
   "token_name": "Token name",
@@ -186,5 +186,12 @@
   "revoke": "Revoke",
   "no_tokens": "No tokens yet.",
   "setup_guide": "Setup guide",
-  "claude_desktop_hint": "Claude Desktop: Settings → Developer → Edit Config, paste this, then restart Claude."
+  "claude_desktop_hint": "Claude Desktop: Settings → Developer → Edit Config, paste this, then restart Claude.",
+  "carriers": "Carriers",
+  "carriers_help": "ParcelHub asks these carriers directly when a tracking number matches them. That's free and doesn't use 17TRACK quota. Everything else goes through 17TRACK / Ship24.",
+  "add_carrier": "Add a carrier",
+  "custom_carrier": "Your own · ",
+  "key_needed": "Needs a free key",
+  "no_key": "No key needed",
+  "quota_low": "Only {n} 17TRACK tracking numbers left in your quota. Add a Ship24 key in Settings as a backup."
 }

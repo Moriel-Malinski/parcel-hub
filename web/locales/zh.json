@@ -91,7 +91,7 @@
   "clear": "移除",
   "quota": "剩余额度",
   "get_free_key": "获取免费密钥",
-  "provider_help": "17TRACK：免费账户含初始额度。每个新单号用 1 个额度，之后的查询免费。Ship24：每月约 10 个免费包裹。",
+  "provider_help": "17TRACK：免费账户附带一次性试用额度（约 100 个运单号）。每个新单号用 1 个，重复查询免费。用完后需付费。Ship24：每月约 10 个免费单号。第一个用完后，ParcelHub 会自动改用第二个。",
   "gmail": "Gmail",
   "gmail_help": "ParcelHub 会读取发货邮件来查找运单号。它只读取，不会修改或发送任何邮件。需要一个 Google 应用专用密码。",
   "gmail_how": "创建应用专用密码",
@@ -177,7 +177,7 @@
   "q4": "我的数据在哪里？",
   "a4": "只在你的电脑上，位于应用旁边的 data 文件夹。只有运单号会发送给你选择的追踪服务。",
   "q5": "要花钱吗？",
-  "a5": "不用。17TRACK 免费额度每个新单号只用一次。已送达的包裹请归档，不要删除后再重新添加。",
+  "a5": "大部分免费。17TRACK 免费试用总共约 100 个新单号，Ship24 每月约 10 个，直连承运商完全免费。已送达的包裹请归档，不要删除后再添加，因为重新添加会再次消耗额度。",
   "ai_agents": "AI 助手",
   "ai_help": "让 Claude、Cursor 或其他 AI 助手回答“我的 AliExpress 订单什么时候到？”这类问题。创建一个令牌，然后把下面的配置粘贴到你的助手中。",
   "token_name": "令牌名称",
@@ -186,5 +186,12 @@
   "revoke": "撤销",
   "no_tokens": "还没有令牌。",
   "setup_guide": "设置指南",
-  "claude_desktop_hint": "Claude Desktop：设置 → Developer → Edit Config，粘贴以下内容，然后重启 Claude。"
+  "claude_desktop_hint": "Claude Desktop：设置 → Developer → Edit Config，粘贴以下内容，然后重启 Claude。",
+  "carriers": "承运商",
+  "carriers_help": "当运单号符合这些承运商的格式时，ParcelHub 会直接向它们查询。免费，且不消耗 17TRACK 额度。其他包裹通过 17TRACK / Ship24 查询。",
+  "add_carrier": "添加承运商",
+  "custom_carrier": "自定义 · ",
+  "key_needed": "需要免费密钥",
+  "no_key": "无需密钥",
+  "quota_low": "17TRACK 额度只剩 {n} 个运单号。请在设置中添加 Ship24 密钥作为备用。"
 }

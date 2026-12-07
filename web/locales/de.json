@@ -91,7 +91,7 @@
   "clear": "Entfernen",
   "quota": "Restkontingent",
   "get_free_key": "Kostenlosen Schlüssel holen",
-  "provider_help": "17TRACK: Ein kostenloses Konto enthält ein Startkontingent. Jede neue Sendungsnummer verbraucht eine Einheit, spätere Abfragen sind gratis. Ship24: etwa 10 kostenlose Sendungen pro Monat.",
+  "provider_help": "17TRACK: Ein kostenloses Konto bringt ein einmaliges Testkontingent (etwa 100 Sendungsnummern). Eine Einheit pro neuer Nummer; erneutes Abfragen ist gratis. Danach kostenpflichtig. Ship24: etwa 10 kostenlose Nummern pro Monat. ParcelHub wechselt zum zweiten, wenn das erste aufgebraucht ist.",
   "gmail": "Gmail",
   "gmail_help": "ParcelHub liest Versand-E-Mails, um Sendungsnummern zu finden. Es liest nur; es ändert oder sendet nichts. Du brauchst ein Google-App-Passwort.",
   "gmail_how": "App-Passwort erstellen",
@@ -177,7 +177,7 @@
   "q4": "Wo sind meine Daten?",
   "a4": "Nur auf deinem Computer, im Ordner data neben der App. Nur Sendungsnummern werden gesendet, an den gewählten Tracking-Dienst.",
   "q5": "Kostet das etwas?",
-  "a5": "Nein. Das kostenlose 17TRACK-Kontingent wird einmal pro neuer Sendungsnummer verbraucht. Archiviere zugestellte Pakete, statt sie zu löschen und neu hinzuzufügen.",
+  "a5": "Größtenteils kostenlos. Der 17TRACK-Test deckt insgesamt etwa 100 neue Sendungsnummern ab, Ship24 gibt etwa 10 pro Monat, und direkte Versanddienste kosten nichts. Archiviere zugestellte Pakete, statt sie zu löschen und neu hinzuzufügen, denn erneutes Hinzufügen verbraucht wieder Kontingent.",
   "ai_agents": "KI-Agenten",
   "ai_help": "Lass Claude, Cursor oder einen anderen KI-Assistenten Fragen beantworten wie „Wann kommt meine AliExpress-Bestellung?“. Erstelle ein Token und füge die Einrichtung unten in deinen Assistenten ein.",
   "token_name": "Token-Name",
@@ -186,5 +186,12 @@
   "revoke": "Widerrufen",
   "no_tokens": "Noch keine Tokens.",
   "setup_guide": "Einrichtungsanleitung",
-  "claude_desktop_hint": "Claude Desktop: Einstellungen → Developer → Edit Config, dies einfügen und Claude neu starten."
+  "claude_desktop_hint": "Claude Desktop: Einstellungen → Developer → Edit Config, dies einfügen und Claude neu starten.",
+  "carriers": "Versanddienste",
+  "carriers_help": "ParcelHub fragt diese Versanddienste direkt, wenn eine Sendungsnummer zu ihnen passt. Das ist kostenlos und verbraucht kein 17TRACK-Kontingent. Alles andere läuft über 17TRACK / Ship24.",
+  "add_carrier": "Versanddienst hinzufügen",
+  "custom_carrier": "Eigener · ",
+  "key_needed": "Braucht kostenlosen Schlüssel",
+  "no_key": "Ohne Schlüssel",
+  "quota_low": "Nur noch {n} Sendungsnummern in deinem 17TRACK-Kontingent. Füge in den Einstellungen einen Ship24-Schlüssel als Reserve hinzu."
 }

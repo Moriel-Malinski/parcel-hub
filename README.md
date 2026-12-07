@@ -38,9 +38,11 @@ Tracking data comes from a tracking aggregator, using **your own free API key**,
 
 | Provider | Free tier | Notes |
 |---|---|---|
-| **17TRACK** (recommended) | Free starter quota | One quota per new tracking number; follow-up checks are free. 3,000+ carriers, strong on Chinese and Israeli carriers. |
-| **Ship24** | About 10 shipments/month | Good backup. |
+| **17TRACK** (recommended) | One-time free trial quota (about 100 numbers), then paid | One unit per new tracking number; follow-up checks are free. 3,000+ carriers. |
+| **Ship24** | About 10 shipments every month | Used automatically when 17TRACK fails or runs out. |
 | **Demo** | No key | Simulated journeys so you can try the app. Used until you add a key. |
+
+Plus **direct carriers**: small plug-in files that ask a carrier's own API for free (DHL included; add your own, see [docs/CARRIERS.md](docs/CARRIERS.md)).
 
 See [docs/FREE_TIER.md](docs/FREE_TIER.md) for step-by-step sign-up, or let Claude Code do it with you (see [CLAUDE.md](CLAUDE.md)).
 
@@ -136,6 +138,8 @@ server/            FastAPI backend
   detect.py        tracking-number detection (UPU S10 check digits, UPS, Cainiao, Temu/Gaash, …)
 parcelhub_mcp.py   plugin for AI assistants (MCP server)
   providers/       17TRACK, Ship24, Demo
+  carriers/        direct carrier connectors (one file each) + _template.py
+custom_carriers/   your private carriers (kept on update, not in git)
 web/               the app (plain HTML/CSS/JS, no build step)
 tests/             pytest
 docs/              guides

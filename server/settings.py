@@ -26,9 +26,10 @@ DEFAULTS = {
     "refresh_hours": 6,
     "language": "en",
     "password_hash": "",
+    "carrier_keys": {},
 }
 
-SECRET_KEYS = {"seventeentrack_key", "ship24_key", "gmail_app_password", "password_hash"}
+SECRET_KEYS = {"seventeentrack_key", "ship24_key", "gmail_app_password", "password_hash", "carrier_keys"}
 
 ENV_MAP = {
     "provider": "PARCELHUB_PROVIDER",

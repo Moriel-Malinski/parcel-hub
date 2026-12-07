@@ -262,3 +262,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 
 .version-chip { display: inline-block; margin: 4px 0 2px; padding: 4px 12px; border-radius: 99px;
   background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: .85rem; direction: ltr; }
+
+.carrier-row { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.carrier-row:last-child { border-bottom: 0; }
+.banner.warn { background: color-mix(in srgb, var(--st-problem) 14%, transparent); color: var(--st-problem); font-weight: 600; }

@@ -4,7 +4,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY server ./server
 COPY web ./web
-COPY run.py .
+COPY run.py parcelhub_mcp.py ./
+COPY custom_carriers ./custom_carriers
 ENV PARCELHUB_DATA=/app/data PYTHONUNBUFFERED=1
 VOLUME /app/data
 EXPOSE 8787
