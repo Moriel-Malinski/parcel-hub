@@ -1,6 +1,6 @@
 # Updates ParcelHub's code and keeps everything you set up.
 #
-#   .\update.ps1                      uses the newest parcel-hub*.zip in your Downloads folder
+#   .\update.ps1                      downloads the newest version from GitHub
 #   .\update.ps1 C:\path\to\file.zip  uses that zip
 #
 # Never touched: data\ (your password, API keys, Gmail app password, packages), .env, .venv\, custom_carriers\
@@ -13,10 +13,19 @@ if (-not $app) { $app = Join-Path $HOME "parcel-hub" }
 if (-not (Test-Path (Join-Path $app "run.py"))) { Write-Host "ParcelHub folder not found: $app" -ForegroundColor Yellow; return }
 
 if (-not $Zip) {
-    $found = Get-ChildItem (Join-Path $HOME "Downloads") -Filter "parcel-hub*.zip" -ErrorAction SilentlyContinue |
-        Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if (-not $found) { Write-Host "No parcel-hub*.zip found in Downloads." -ForegroundColor Yellow; return }
-    $Zip = $found.FullName
+    # Download the newest version straight from GitHub.
+    $Zip = Join-Path $env:TEMP "parcel-hub-latest.zip"
+    try {
+        Write-Host "Downloading the latest ParcelHub from GitHub..."
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -UseBasicParsing -Uri "https://codeload.github.com/Moriel-Malinski/parcel-hub/zip/refs/heads/main" -OutFile $Zip
+    } catch {
+        Write-Host "Couldn't reach GitHub ($($_.Exception.Message)). Using the newest parcel-hub*.zip in Downloads." -ForegroundColor Yellow
+        $found = Get-ChildItem (Join-Path $HOME "Downloads") -Filter "parcel-hub*.zip" -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if (-not $found) { Write-Host "No parcel-hub*.zip found in Downloads." -ForegroundColor Yellow; return }
+        $Zip = $found.FullName
+    }
 }
 Write-Host "Updating from: $Zip"
 
@@ -32,8 +41,8 @@ if (Test-Path $data) {
 # 2. Unpack the new version somewhere temporary.
 $tmp = Join-Path $env:TEMP ("parcelhub-update-" + [guid]::NewGuid())
 Expand-Archive -LiteralPath $Zip -DestinationPath $tmp -Force
-$src = Join-Path $tmp "parcel-hub"
-if (-not (Test-Path $src)) { $src = $tmp }
+$src = Get-ChildItem $tmp -Directory | Where-Object { Test-Path (Join-Path $_.FullName "run.py") } | Select-Object -First 1 -ExpandProperty FullName
+if (-not $src) { $src = $tmp }
 
 # 3. Copy the code over, skipping your data, settings and Python environment.
 robocopy $src $app /E /XD data .venv .git custom_carriers /XF .env /NFL /NDL /NJH /NJS /NP | Out-Null
