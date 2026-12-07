@@ -78,10 +78,16 @@ def _all_mail_folder(imap: imaplib.IMAP4_SSL) -> str:
     return "INBOX"
 
 
+def clean_password(pw: str) -> str:
+    """App passwords are shown as 'abcd efgh ijkl mnop'; copying can add
+    non-breaking or zero-width spaces, which Gmail rejects. Keep letters only."""
+    return re.sub(r"[^A-Za-z0-9]", "", pw or "")
+
+
 def test_login(address: str, app_password: str) -> None:
     imap = imaplib.IMAP4_SSL("imap.gmail.com", 993)
     try:
-        imap.login(address, app_password.replace(" ", ""))
+        imap.login(address.strip(), clean_password(app_password))
     finally:
         try:
             imap.logout()
@@ -99,7 +105,7 @@ def scan(days: int | None = None) -> dict:
     added, seen_msgs = [], 0
     try:
         imap = imaplib.IMAP4_SSL("imap.gmail.com", 993)
-        imap.login(address, password.replace(" ", ""))
+        imap.login(address.strip(), clean_password(password))
     except imaplib.IMAP4.error as e:
         db.kv_set("last_gmail_error", str(e))
         return {"ok": False, "error": "Gmail login failed. Check the address and the app password."}

@@ -311,8 +311,16 @@ def gmail_test():
         raise HTTPException(400, "Add the Gmail address and app password first")
     try:
         gmail.test_login(cfg["gmail_address"], cfg["gmail_app_password"])
-    except Exception:
-        raise HTTPException(400, "Gmail login failed. Check the address and the app password.")
+    except Exception as e:
+        log.warning("Gmail test failed: %s", e)
+        detail = str(e)
+        if "Application-specific password required" in detail:
+            msg = "Google wants an app password here, not your normal Gmail password."
+        elif "Invalid credentials" in detail or "AUTHENTICATIONFAILED" in detail:
+            msg = "Gmail login failed: the address or the app password is wrong."
+        else:
+            msg = f"Gmail login failed: {detail[:150]}"
+        raise HTTPException(400, msg)
     return {"ok": True}
 
 
