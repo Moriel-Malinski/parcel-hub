@@ -8,11 +8,14 @@
 param([string]$Zip)
 $ErrorActionPreference = "Stop"
 $app = $PSScriptRoot
+# Also works when the lines are pasted into PowerShell instead of run as a file.
+if (-not $app) { $app = Join-Path $HOME "parcel-hub" }
+if (-not (Test-Path (Join-Path $app "run.py"))) { Write-Host "ParcelHub folder not found: $app" -ForegroundColor Yellow; return }
 
 if (-not $Zip) {
     $found = Get-ChildItem (Join-Path $HOME "Downloads") -Filter "parcel-hub*.zip" -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if (-not $found) { Write-Host "No parcel-hub*.zip found in Downloads." -ForegroundColor Yellow; exit 1 }
+    if (-not $found) { Write-Host "No parcel-hub*.zip found in Downloads." -ForegroundColor Yellow; return }
     $Zip = $found.FullName
 }
 Write-Host "Updating from: $Zip"
@@ -34,7 +37,7 @@ if (-not (Test-Path $src)) { $src = $tmp }
 
 # 3. Copy the code over, skipping your data, settings and Python environment.
 robocopy $src $app /E /XD data .venv .git /XF .env /NFL /NDL /NJH /NJS /NP | Out-Null
-if ($LASTEXITCODE -ge 8) { Write-Host "Copy failed (robocopy code $LASTEXITCODE)." -ForegroundColor Red; exit 1 }
+if ($LASTEXITCODE -ge 8) { Write-Host "Copy failed (robocopy code $LASTEXITCODE)." -ForegroundColor Red; return }
 Remove-Item -Recurse -Force $tmp
 
 Write-Host ""
