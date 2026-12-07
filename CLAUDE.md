@@ -8,12 +8,15 @@ ParcelHub is a self-hosted package tracker: FastAPI + SQLite backend in `server/
 pip install -r requirements.txt
 python run.py            # http://localhost:8787, prints a first-run setup code
 python -m pytest -q
+python -m server.carriers <tracking number>   # test direct carriers
 ```
+
+Updating a user's install: `update.ps1` (Windows) replaces code only; `data/`, `.env`, `.venv/` and `custom_carriers/` are never touched.
 
 ## Rules
 
 - **Never read, print, log or commit secrets.** API keys and the Gmail app password live in `data/settings.json` or `.env`, both git-ignored. Don't `cat` those files. When a user needs a key configured, have them paste it into the ParcelHub Settings page (or into `.env` themselves).
-- Keep `web/` dependency-free (no bundler, no CDN). Every string shown in the UI goes in `web/i18n.js` in **both** `en` and `he`.
+- Keep `web/` dependency-free (no bundler, no CDN). Every string shown in the UI goes in `web/locales/*.json` in **all 15 languages** (English is the base; `tests/test_locales.py` checks that none is missing).
 - Escape all data before putting it in HTML (`esc()` in `app.js`); email subjects and carrier text are untrusted.
 - Statuses: use only the ones in `server/statuses.py`. A new provider maps its statuses onto those.
 - The server must stay private: never add code that opens ports on the router, and never suggest `tailscale funnel`.
@@ -40,4 +43,4 @@ When the user asks to add a carrier, follow docs/CARRIERS.md:
 
 ## Adding a provider
 
-Create `server/providers/<name>.py` with a `TrackingProvider` subclass (`fetch()`, and `register()` if the API needs numbers registered first), add it to `get_provider()` in `server/providers/__init__.py`, add a settings key in `server/settings.py`, and add the field to the Settings page.
+Create `server/providers/<name>.py` with a `TrackingProvider` subclass (`fetch()`, and `register()` if the API needs numbers registered first), add it to `get_providers()` in `server/providers/__init__.py` (the order there is the fallback order), add a settings key in `server/settings.py`, and add the field to the Settings page.
