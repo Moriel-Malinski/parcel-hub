@@ -1,0 +1,104 @@
+"""Find tracking numbers in free text (emails) and guess the carrier.
+
+Strong formats (validated by check digits or a fixed prefix) are accepted
+anywhere in the text. Weak formats (plain digit / letter runs) are accepted
+only right after words like "tracking number" / "מספר מעקב", so order numbers
+and phone numbers don't end up as packages.
+"""
+import re
+
+# UPU S10: 2 letters, 8 digits + check digit, 2-letter country (e.g. RR123456785IL)
+S10_RE = re.compile(r"\b([A-Z]{2})(\d{8})(\d)([A-Z]{2})\b")
+S10_WEIGHTS = [8, 6, 4, 2, 3, 5, 9, 7]
+
+STRONG_PATTERNS = [
+    ("UPS", re.compile(r"\b(1Z[0-9A-Z]{16})\b")),
+    ("Cainiao", re.compile(r"\b(LP\d{14,16})\b")),
+    ("Cainiao", re.compile(r"\b(CN[A-Z]{2}\d{12,14}[A-Z]{0,2})\b")),
+    ("Yanwen", re.compile(r"\b((?:YT|UG)\d{16})\b")),
+    ("4PX", re.compile(r"\b(4PX\d{10,16}[A-Z]{0,2})\b")),
+    ("YunExpress", re.compile(r"\b(YT\d{16}|YN\d{14}|YW\d{14})\b")),
+    ("J&T", re.compile(r"\b(JT\d{13})\b")),
+    ("SF Express", re.compile(r"\b(SF\d{12,13})\b")),
+    ("Amazon", re.compile(r"\b(TBA\d{12})\b")),
+]
+
+CONTEXT_WORDS = [
+    r"tracking\s*(?:number|no\.?|#|id|code)?",
+    r"track(?:ing)?\s+your\s+(?:package|order|parcel)",
+    r"waybill",
+    r"shipment\s*(?:number|no\.?|#)",
+    r"מספר\s*(?:ה)?מעקב",
+    r"מס['׳]?\s*מעקב",
+    r"קוד\s*מעקב",
+    r"מספר\s*משלוח",
+    r"номер\s*отслеживания",
+    r"трек[-\s]?номер",
+]
+CONTEXT_RE = re.compile(
+    r"(?:" + "|".join(CONTEXT_WORDS) + r")\s*[:：#\-–]?\s*(?:is\s*)?([A-Z0-9][A-Z0-9\-]{7,34})",
+    re.IGNORECASE,
+)
+
+# Things that look like numbers but are not tracking numbers.
+BLOCKLIST = re.compile(r"^(?:\d{1,3}(?:-\d+)*|0\d{8,9}|\+?\d{11,13}|20\d{2}\d{4})$")
+
+
+def s10_valid(number: str) -> bool:
+    m = S10_RE.fullmatch(number)
+    if not m:
+        return False
+    digits = m.group(2)
+    check = int(m.group(3))
+    total = sum(int(d) * w for d, w in zip(digits, S10_WEIGHTS))
+    c = 11 - (total % 11)
+    c = 0 if c == 10 else 5 if c == 11 else c
+    return c == check
+
+
+def guess_carrier(number: str) -> str | None:
+    n = number.upper()
+    if s10_valid(n):
+        country = n[-2:]
+        if country == "IL":
+            return "Israel Post"
+        return f"Postal ({country})"
+    for name, rx in STRONG_PATTERNS:
+        if rx.fullmatch(n):
+            return name
+    if re.fullmatch(r"\d{12}|\d{15}|\d{20}|\d{22}", n):
+        return None  # FedEx / USPS-like - let the provider decide
+    return None
+
+
+def normalize(number: str) -> str:
+    return re.sub(r"[\s\-]", "", number or "").upper()
+
+
+def find_tracking_numbers(text: str) -> list[str]:
+    if not text:
+        return []
+    found: list[str] = []
+    upper = text.upper()
+
+    for m in S10_RE.finditer(upper):
+        n = m.group(0)
+        if s10_valid(n):
+            found.append(n)
+    for _, rx in STRONG_PATTERNS:
+        for m in rx.finditer(upper):
+            found.append(m.group(1))
+    for m in CONTEXT_RE.finditer(text):
+        n = normalize(m.group(1))
+        if len(n) < 8 or not re.search(r"\d", n) or BLOCKLIST.match(n):
+            continue
+        if re.fullmatch(r"[A-Z]+", n):
+            continue
+        found.append(n)
+
+    seen, out = set(), []
+    for n in found:
+        if n not in seen:
+            seen.add(n)
+            out.append(n)
+    return out

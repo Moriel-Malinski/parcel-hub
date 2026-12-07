@@ -1,0 +1,50 @@
+import os
+import tempfile
+
+os.environ["PARCELHUB_DATA"] = tempfile.mkdtemp()
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from server.detect import find_tracking_numbers, guess_carrier, s10_valid  # noqa: E402
+from server.main import app, ensure_setup_code  # noqa: E402
+
+
+def test_s10():
+    assert s10_valid("RR123456785IL") is True
+    assert s10_valid("RR123456789IL") is False
+    assert guess_carrier("RR123456785IL") == "Israel Post"
+    assert guess_carrier("LP00123456789012") == "Cainiao"
+    assert guess_carrier("1Z999AA10123456784") == "UPS"
+
+
+def test_find_in_text():
+    text = """Your order #123-4567 has shipped! Tracking number: LP00512345678901
+    מספר מעקב: RR123456789IL  call 054-1234567"""
+    nums = find_tracking_numbers(text)
+    assert "LP00512345678901" in nums
+    assert "RR123456789IL" in nums
+    assert not any("0541234567" in n for n in nums)
+    assert not any(n.startswith("123") for n in nums)
+
+
+def test_flow():
+    c = TestClient(app)
+    assert c.get("/api/status").json()["setup_needed"] is True
+    assert c.get("/api/packages").status_code == 401
+    assert c.post("/api/setup", json={"code": "000000x", "password": "secret1"}).status_code == 403
+    code = ensure_setup_code()
+    assert c.post("/api/setup", json={"code": code, "password": "secret1"}).status_code == 200
+    r = c.post("/api/packages", json={"tracking_number": "LP00512345678901", "title": "Phone case"})
+    assert r.status_code == 200, r.text
+    pkg = r.json()["package"]
+    assert pkg["events"], "demo provider should fill events"
+    assert pkg["provider"] == "demo"
+    lst = c.get("/api/packages").json()
+    assert len(lst["packages"]) == 1
+    s = c.put("/api/settings", json={"seventeentrack_key": "abc"}).json()
+    assert s["seventeentrack_key_set"] is True and "seventeentrack_key" not in s
+    c.put("/api/settings", json={"seventeentrack_key": ""})
+    assert c.post("/api/extract", json={"text": "tracking: YT1234567890123456"}).json()["numbers"]
+    assert c.post("/api/logout").status_code == 200
+    assert c.post("/api/login", json={"password": "nope"}).status_code == 403
+    assert c.post("/api/login", json={"password": "secret1"}).status_code == 200

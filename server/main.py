@@ -1,0 +1,340 @@
+"""HTTP API + static web app."""
+import hashlib
+import hmac
+import logging
+import secrets
+import time
+from contextlib import asynccontextmanager
+from collections import defaultdict
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from . import __version__, db, gmail, settings, tracker
+from .detect import find_tracking_numbers
+from .providers import get_provider
+
+log = logging.getLogger("parcelhub")
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+COOKIE = "ph_session"
+SESSION_DAYS = 180
+SETUP_CODE_FILE = db.DATA_DIR / "setup-code.txt"
+
+@asynccontextmanager
+async def lifespan(_app):
+    db.conn()
+    tracker.start_scheduler()
+    yield
+
+
+app = FastAPI(title="ParcelHub", version=__version__, docs_url=None, redoc_url=None, lifespan=lifespan)
+
+
+# ---------------- auth ----------------
+
+def hash_password(pw: str) -> str:
+    salt = secrets.token_bytes(16)
+    h = hashlib.scrypt(pw.encode(), salt=salt, n=2**14, r=8, p=1)
+    return f"scrypt${salt.hex()}${h.hex()}"
+
+
+def check_password(pw: str, stored: str) -> bool:
+    try:
+        _, salt, h = stored.split("$")
+        calc = hashlib.scrypt(pw.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1)
+        return hmac.compare_digest(calc.hex(), h)
+    except Exception:
+        return False
+
+
+def setup_needed() -> bool:
+    return not settings.get("password_hash")
+
+
+def ensure_setup_code() -> str | None:
+    """First run: a one-time code is printed in the server window, so only
+    the person at the computer can create the password."""
+    if not setup_needed():
+        if SETUP_CODE_FILE.exists():
+            SETUP_CODE_FILE.unlink()
+        return None
+    if SETUP_CODE_FILE.exists():
+        return SETUP_CODE_FILE.read_text().strip()
+    code = f"{secrets.randbelow(10**6):06d}"
+    db.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    SETUP_CODE_FILE.write_text(code)
+    return code
+
+
+_failed: dict[str, list[float]] = defaultdict(list)
+
+
+def _throttle(ip: str) -> None:
+    now = time.time()
+    _failed[ip] = [t for t in _failed[ip] if now - t < 300]
+    if len(_failed[ip]) >= 8:
+        raise HTTPException(429, "Too many attempts. Wait a few minutes.")
+
+
+def _new_session(resp: Response, request: Request) -> None:
+    token = secrets.token_urlsafe(32)
+    with db.tx() as c:
+        c.execute("INSERT INTO sessions(token, created_at, user_agent) VALUES(?,?,?)",
+                  (hashlib.sha256(token.encode()).hexdigest(), db.now_iso(),
+                   (request.headers.get("user-agent") or "")[:200]))
+    resp.set_cookie(COOKIE, token, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax",
+                    secure=request.url.scheme == "https")
+
+
+def _logged_in(request: Request) -> bool:
+    token = request.cookies.get(COOKIE)
+    if not token:
+        return False
+    return db.one("SELECT 1 FROM sessions WHERE token = ?",
+                  (hashlib.sha256(token.encode()).hexdigest(),)) is not None
+
+
+OPEN_PATHS = {"/api/status", "/api/login", "/api/setup"}
+
+
+@app.middleware("http")
+async def auth_guard(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/api/") and path not in OPEN_PATHS and not _logged_in(request):
+        return JSONResponse({"detail": "Not logged in"}, status_code=401)
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    if path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+class SetupIn(BaseModel):
+    code: str
+    password: str
+
+
+class LoginIn(BaseModel):
+    password: str
+
+
+class PasswordIn(BaseModel):
+    current: str
+    new: str
+
+
+@app.get("/api/status")
+def status(request: Request):
+    return {"version": __version__, "setup_needed": setup_needed(), "logged_in": _logged_in(request),
+            "language": settings.get("language")}
+
+
+@app.post("/api/setup")
+def setup(body: SetupIn, request: Request, response: Response):
+    ip = request.client.host if request.client else "?"
+    _throttle(ip)
+    if not setup_needed():
+        raise HTTPException(400, "Already set up")
+    code = ensure_setup_code()
+    if not code or not hmac.compare_digest(body.code.strip(), code):
+        _failed[ip].append(time.time())
+        raise HTTPException(403, "Wrong setup code. Look at the server window.")
+    if len(body.password) < 6:
+        raise HTTPException(400, "Use at least 6 characters")
+    settings.update({"password_hash": hash_password(body.password)})
+    ensure_setup_code()  # removes the code file
+    _new_session(response, request)
+    return {"ok": True}
+
+
+@app.post("/api/login")
+def login(body: LoginIn, request: Request, response: Response):
+    ip = request.client.host if request.client else "?"
+    _throttle(ip)
+    stored = settings.get("password_hash")
+    if not stored or not check_password(body.password, stored):
+        _failed[ip].append(time.time())
+        raise HTTPException(403, "Wrong password")
+    _new_session(response, request)
+    return {"ok": True}
+
+
+@app.post("/api/logout")
+def logout(request: Request, response: Response):
+    token = request.cookies.get(COOKIE)
+    if token:
+        with db.tx() as c:
+            c.execute("DELETE FROM sessions WHERE token = ?", (hashlib.sha256(token.encode()).hexdigest(),))
+    response.delete_cookie(COOKIE)
+    return {"ok": True}
+
+
+@app.post("/api/password")
+def change_password(body: PasswordIn, request: Request):
+    if not check_password(body.current, settings.get("password_hash")):
+        raise HTTPException(403, "Current password is wrong")
+    if len(body.new) < 6:
+        raise HTTPException(400, "Use at least 6 characters")
+    settings.update({"password_hash": hash_password(body.new)})
+    return {"ok": True}
+
+
+# ---------------- packages ----------------
+
+class PackageIn(BaseModel):
+    tracking_number: str
+    title: str | None = None
+    store: str | None = None
+
+
+class PackagePatch(BaseModel):
+    title: str | None = None
+    store: str | None = None
+    archived: bool | None = None
+
+
+class TextIn(BaseModel):
+    text: str
+
+
+@app.get("/api/packages")
+def packages(archived: bool = False):
+    items = tracker.list_packages(include_archived=archived)
+    if archived:
+        items = [p for p in items if p["archived"]]
+    return {"packages": items, "last_refresh": db.kv_get("last_refresh"),
+            "provider": get_provider().name}
+
+
+@app.post("/api/packages")
+def add(body: PackageIn):
+    try:
+        pkg, created = tracker.add_package(body.tracking_number, title=(body.title or "").strip() or None,
+                                           store=(body.store or "").strip() or None)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if created:
+        tracker.refresh([pkg["id"]])
+    return {"package": tracker.get_package(pkg["id"]), "created": created}
+
+
+@app.post("/api/extract")
+def extract(body: TextIn):
+    """Paste any text (an SMS, an email) and get the tracking numbers in it."""
+    return {"numbers": find_tracking_numbers(body.text[:50000])}
+
+
+@app.get("/api/packages/{pid}")
+def get_one(pid: int):
+    pkg = tracker.get_package(pid)
+    if not pkg:
+        raise HTTPException(404, "Not found")
+    if pkg["unseen_change"]:
+        tracker.update_package(pid, {"unseen_change": 0})
+    return {"package": pkg}
+
+
+@app.patch("/api/packages/{pid}")
+def patch(pid: int, body: PackagePatch):
+    changes = body.model_dump(exclude_none=True)
+    if "archived" in changes:
+        changes["archived"] = 1 if changes["archived"] else 0
+    tracker.update_package(pid, changes)
+    return {"package": tracker.get_package(pid)}
+
+
+@app.delete("/api/packages/{pid}")
+def delete(pid: int):
+    tracker.delete_package(pid)
+    return {"ok": True}
+
+
+@app.post("/api/packages/{pid}/refresh")
+def refresh_one(pid: int):
+    res = tracker.refresh([pid])
+    return {"result": res, "package": tracker.get_package(pid)}
+
+
+@app.post("/api/refresh")
+def refresh_all():
+    return tracker.refresh()
+
+
+# ---------------- settings ----------------
+
+@app.get("/api/settings")
+def get_settings():
+    data = settings.public_view()
+    data["active_provider"] = get_provider().name
+    data["last_gmail_scan"] = db.kv_get("last_gmail_scan")
+    data["last_gmail_error"] = db.kv_get("last_gmail_error")
+    return data
+
+
+@app.put("/api/settings")
+def put_settings(body: dict):
+    allowed = {"provider", "seventeentrack_key", "ship24_key", "gmail_address", "gmail_app_password",
+               "gmail_scan_days", "gmail_auto_scan", "refresh_hours", "language"}
+    changes = {}
+    for k, v in body.items():
+        if k not in allowed:
+            continue
+        if k in settings.SECRET_KEYS and v is None:
+            continue
+        if isinstance(v, str):
+            v = v.strip()
+        if k in ("gmail_scan_days", "refresh_hours"):
+            v = max(1, min(int(v), 365 if k == "gmail_scan_days" else 48))
+        if k == "provider" and v not in ("auto", "17track", "ship24", "demo"):
+            raise HTTPException(400, "Unknown provider")
+        changes[k] = v
+    if "gmail_address" in changes and changes["gmail_address"] == "":
+        changes["gmail_app_password"] = ""
+    settings.update(changes)
+    return get_settings()
+
+
+@app.get("/api/provider")
+def provider_info():
+    p = get_provider()
+    return {"name": p.name, "quota": p.quota()}
+
+
+@app.post("/api/gmail/test")
+def gmail_test():
+    cfg = settings.get_all()
+    if not cfg.get("gmail_address") or not cfg.get("gmail_app_password"):
+        raise HTTPException(400, "Add the Gmail address and app password first")
+    try:
+        gmail.test_login(cfg["gmail_address"], cfg["gmail_app_password"])
+    except Exception:
+        raise HTTPException(400, "Gmail login failed. Check the address and the app password.")
+    return {"ok": True}
+
+
+@app.post("/api/gmail/scan")
+def gmail_scan(days: int | None = None):
+    res = gmail.scan(days)
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error", "Scan failed"))
+    return res
+
+
+# ---------------- web app ----------------
+
+@app.get("/")
+def index():
+    return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(WEB_DIR / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+app.mount("/", StaticFiles(directory=WEB_DIR), name="web")
+

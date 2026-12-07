@@ -1,0 +1,153 @@
+<p align="center"><img src="web/icon.svg" width="96" alt="ParcelHub icon"></p>
+
+<h1 align="center">ParcelHub</h1>
+<p align="center"><b>All your packages in one place.</b> A self-hosted package tracker that runs on your own computer,<br>finds tracking numbers in your Gmail, and works on Android and iPhone through the browser.</p>
+
+<p align="center"><a href="#-עברית">עברית למטה ↓</a></p>
+
+---
+
+## Why
+
+If you shop online a lot (AliExpress, Temu, Shein, Amazon, iHerb…), you end up with tracking numbers scattered across emails, SMS messages and five different carrier websites. One parcel can pass through three carriers before it reaches your locker.
+
+ParcelHub puts them together:
+
+- **One list, grouped by what matters**: needs you (ready for pickup / problem), arriving today, on the way, waiting for info, delivered.
+- **Full journey for each package**: every scan, place and time, from every carrier along the way.
+- **Estimated arrival** and days since you ordered.
+- **"Stuck" warning** when a package hasn't moved for a week.
+- **Gmail import**: reads shipping emails and adds the tracking numbers by itself.
+- **Paste anything**: paste an SMS or email and it picks out the tracking numbers.
+- **Hebrew and English**, right-to-left aware, light and dark mode.
+- **Installable** on your phone's home screen (it's a PWA), no app store needed.
+- **Private by design**: your data stays in one SQLite file on your computer. No account, no cloud, no tracking.
+
+## How it works
+
+```
+ phone / laptop browser ──Wi-Fi or Tailscale──▶  ParcelHub on your computer
+                                                  ├─ SQLite file (your packages)
+                                                  ├─ Gmail (IMAP, read-only)   ──▶ finds tracking numbers
+                                                  └─ 17TRACK / Ship24 API      ──▶ tracking events
+```
+
+Tracking data comes from a tracking aggregator, using **your own free API key**, so there's no shared quota and nobody else sees your packages:
+
+| Provider | Free tier | Notes |
+|---|---|---|
+| **17TRACK** (recommended) | Free starter quota | One quota per new tracking number; follow-up checks are free. 3,000+ carriers, strong on Chinese and Israeli carriers. |
+| **Ship24** | About 10 shipments/month | Good backup. |
+| **Demo** | No key | Simulated journeys so you can try the app. Used until you add a key. |
+
+See [docs/FREE_TIER.md](docs/FREE_TIER.md) for step-by-step sign-up, or let Claude Code do it with you (see [CLAUDE.md](CLAUDE.md)).
+
+## Quick start
+
+You need **Python 3.10+**.
+
+**Windows**: double-click `start.bat`.
+
+**macOS / Linux**:
+```bash
+./start.sh
+```
+
+**Docker**:
+```bash
+docker compose up -d
+docker compose logs parcelhub   # shows the first-run setup code
+```
+
+The window shows something like:
+
+```
+  ParcelHub 0.1.0
+  This computer:  http://localhost:8787
+  Phone on Wi-Fi: http://192.168.1.20:8787
+
+  FIRST RUN - setup code: 482913
+```
+
+1. Open the address in your browser and type the **setup code** to create your password (only someone who can see the server window can do this).
+2. Go to **Settings** → paste your 17TRACK key → Save.
+3. Optional: connect **Gmail** with an app password → Scan now.
+4. On your phone (same Wi-Fi), open the "Phone on Wi-Fi" address and choose **Add to Home screen**.
+
+> On Windows, the first run may show a firewall prompt. Allow **Private networks** so your phone can connect.
+
+## Use it away from home (Tailscale)
+
+ParcelHub is never opened to the public internet. To reach it from anywhere, e.g. from a hotel Wi-Fi abroad, use a private [Tailscale](https://tailscale.com) network: install Tailscale on the computer and on your phone, sign in to the same account, and open `http://<your-computer-name>:8787`.
+
+Full guide, including free HTTPS with `tailscale serve`: [docs/TAILSCALE.md](docs/TAILSCALE.md).
+
+## Gmail
+
+ParcelHub uses Gmail's IMAP with an **app password** (Google Account → Security → 2-Step Verification → App passwords). No Google Cloud project is needed. It opens your mail **read-only**, searches the last 30 days (configurable) for shipping emails, and checks again every hour. It never changes, moves, or sends anything.
+
+## Configuration
+
+Everything can be set from the Settings page. You can also use a `.env` file (see [.env.example](.env.example)); values there win over the Settings page.
+
+| Variable | Meaning |
+|---|---|
+| `SEVENTEENTRACK_API_KEY` | 17TRACK key |
+| `SHIP24_API_KEY` | Ship24 key |
+| `PARCELHUB_PROVIDER` | `auto`, `17track`, `ship24` or `demo` |
+| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | Gmail import |
+| `PARCELHUB_REFRESH_HOURS` | How often to refresh (default 6) |
+| `PARCELHUB_DATA` | Data folder (default `./data`) |
+
+Run options: `python run.py --port 8787 --host 0.0.0.0` (use `--host 127.0.0.1` to allow this computer only).
+
+## Security notes
+
+- A password is required for everything; the first one can only be created with the one-time code shown in the server window.
+- API keys and the Gmail app password are **write-only** in the web app: you can set or remove them, but the page never shows them again.
+- `data/` (database, settings, keys) is in `.gitignore`. Back it up; don't commit it.
+- Don't expose port 8787 to the internet with port forwarding or `tailscale funnel`. Use Tailscale's private network instead.
+
+## Project layout
+
+```
+server/            FastAPI backend
+  main.py          HTTP API, login, static files
+  tracker.py       add / refresh packages, background schedule
+  gmail.py         Gmail IMAP scanner
+  detect.py        tracking-number detection (UPU S10 check digits, UPS, Cainiao, …)
+  providers/       17TRACK, Ship24, Demo
+web/               the app (plain HTML/CSS/JS, no build step)
+tests/             pytest
+docs/              guides
+```
+
+## Roadmap
+
+- [ ] Push notifications (Web Push over Tailscale HTTPS) and/or Telegram alerts
+- [ ] Israel Post direct lookup (no quota)
+- [ ] Map of the route
+- [ ] Share a tracking link from another app straight into ParcelHub (Web Share Target)
+- [ ] Multiple users / family members
+- [ ] Windows service / tray icon so it starts with the computer
+
+Ideas and pull requests are welcome.
+
+## License
+
+MIT
+
+---
+
+## 🇮🇱 עברית
+
+**ParcelHub** הוא מעקב חבילות שרץ על המחשב שלך בבית. כל החבילות במקום אחד, מקובצות לפי מה שחשוב: מחכה לך באיסוף, מגיע היום, בדרך, במכס, נמסר. לכל חבילה יש את כל המסלול, תאריך הגעה משוער, ואזהרה אם היא תקועה.
+
+- **ייבוא מ-Gmail**: מוצא מספרי מעקב במיילים של משלוחים לבד (קריאה בלבד).
+- **הדבקה**: מדביקים SMS או מייל והוא מוציא ממנו את מספרי המעקב.
+- **עובד באנדרואיד ובאייפון** דרך הדפדפן, ואפשר להוסיף למסך הבית.
+- **פרטי**: הנתונים נשארים בקובץ אחד במחשב שלך.
+
+**התחלה מהירה:** ב-Windows לחיצה כפולה על `start.bat`. פותחים את הכתובת שמופיעה בחלון, מקלידים את קוד ההתקנה ובוחרים סיסמה. בהגדרות מדביקים מפתח 17TRACK חינמי ומחברים Gmail עם סיסמת אפליקציה.
+
+**מחוץ לבית:** מתקינים Tailscale במחשב ובטלפון באותו חשבון ונכנסים ל-`http://<שם-המחשב>:8787`. ההסבר המלא ב-[docs/TAILSCALE.md](docs/TAILSCALE.md).

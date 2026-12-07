@@ -1,0 +1,12 @@
+services:
+  parcelhub:
+    build: .
+    container_name: parcelhub
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    volumes:
+      - ./data:/app/data
+    env_file:
+      - path: .env
+        required: false
