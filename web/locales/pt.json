@@ -196,5 +196,13 @@
   "quota_low": "Restam apenas {n} códigos na sua cota do 17TRACK. Adicione uma chave do Ship24 nas Configurações como reserva.",
   "install_banner": "Instale o ParcelHub como app neste aparelho",
   "install_ios": "Para instalar o ParcelHub: toque em Compartilhar e depois em “Adicionar à Tela de Início”",
-  "not_now": "Agora não"
+  "not_now": "Agora não",
+  "check_updates": "Verificar atualizações",
+  "up_to_date": "Você tem a versão mais recente",
+  "update_available": "A versão {v} está disponível",
+  "update_now": "Atualizar agora",
+  "updating": "Atualizando… O ParcelHub reinicia em alguns segundos. Suas configurações e encomendas são mantidas.",
+  "update_done": "Atualizado para a versão {v}",
+  "whats_new": "Novidades",
+  "update_off": "A atualização com um clique está desativada aqui. Atualize com update.ps1 ou git pull."
 }

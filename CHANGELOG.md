@@ -1,0 +1,33 @@
+# Changelog
+
+ParcelHub reads this file to show "What's new" before you update. Newest first.
+Format: `## <version> — <title>` followed by `- ` bullet lines.
+
+## 0.6.0 — One-click updates
+- ParcelHub checks GitHub for new versions every 12 hours
+- "Update now" button: backs up your data, updates the code and restarts by itself
+- Your settings, keys, packages and private carriers are never touched
+
+## 0.5.1 — Install banner
+- An "Install app" banner appears on the main screen when the app can be installed
+- iPhone shows how to add ParcelHub to the Home Screen
+
+## 0.5.0 — Tracking from emails
+- Shipped, arrived, customs, out for delivery, pickup and delivered emails become steps in the journey
+- Emails are matched by tracking number or order number, ads are ignored
+
+## 0.4.0 — Carriers
+- Plug-in direct carriers (one file each), with a private custom_carriers folder
+- DHL carrier (beta), automatic fallback from 17TRACK to Ship24
+- Honest quota texts and a low-quota warning
+
+## 0.3.0 — AI assistant plugin
+- MCP server so Claude, Cursor and others can answer "when is my order coming?"
+- Better tracking-number detection in emails (Temu / Gaash)
+
+## 0.2.0 — Languages and guide
+- 15 languages, English by default
+- Getting started guide, Help page, menu, install as app, QR code for the phone
+
+## 0.1.0 — First version
+- Package list, journey, Gmail import, 17TRACK / Ship24 / demo providers

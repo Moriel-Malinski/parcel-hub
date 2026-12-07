@@ -196,5 +196,13 @@
   "quota_low": "נשארו רק {n} מספרי מעקב במכסת 17TRACK. הוסף מפתח Ship24 בהגדרות כגיבוי.",
   "install_banner": "התקן את ParcelHub כאפליקציה במכשיר הזה",
   "install_ios": "להתקנת ParcelHub: לחץ על כפתור השיתוף ואז \"הוספה למסך הבית\"",
-  "not_now": "לא עכשיו"
+  "not_now": "לא עכשיו",
+  "check_updates": "בדיקת עדכונים",
+  "up_to_date": "יש לך את הגרסה האחרונה",
+  "update_available": "גרסה {v} זמינה",
+  "update_now": "עדכן עכשיו",
+  "updating": "מעדכן… ParcelHub יופעל מחדש בעוד כמה שניות. ההגדרות והחבילות שלך נשמרות.",
+  "update_done": "עודכן לגרסה {v}",
+  "whats_new": "מה חדש",
+  "update_off": "עדכון בלחיצה כבוי כאן. עדכן עם update.ps1 או git pull."
 }

@@ -206,6 +206,9 @@ def _loop() -> None:
                 gmail.scan()
             if _due("last_refresh", max(1, int(cfg.get("refresh_hours") or 6))):
                 refresh()
+            from . import updater
+            if updater.background_check_due():
+                updater.check(force=True)
         except Exception:  # keep the scheduler alive no matter what
             log.exception("Background job failed")
         time.sleep(60)

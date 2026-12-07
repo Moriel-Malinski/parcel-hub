@@ -196,5 +196,13 @@
   "quota_low": "17TRACK 额度只剩 {n} 个运单号。请在设置中添加 Ship24 密钥作为备用。",
   "install_banner": "将 ParcelHub 安装为此设备上的应用",
   "install_ios": "安装 ParcelHub：点分享按钮，再点“添加到主屏幕”",
-  "not_now": "以后再说"
+  "not_now": "以后再说",
+  "check_updates": "检查更新",
+  "up_to_date": "已是最新版本",
+  "update_available": "有新版本 {v}",
+  "update_now": "立即更新",
+  "updating": "正在更新… ParcelHub 将在几秒后重启。你的设置和包裹都会保留。",
+  "update_done": "已更新到 {v} 版",
+  "whats_new": "新功能",
+  "update_off": "此处已关闭一键更新。请用 update.ps1 或 git pull 更新。"
 }

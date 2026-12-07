@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, db, gmail, netinfo, settings, tracker
+from . import __version__, db, gmail, netinfo, settings, tracker, updater
 from .detect import find_tracking_numbers
 from . import carriers as carrier_registry
 from .providers import get_provider
@@ -347,6 +347,24 @@ def gmail_scan(days: int | None = None):
     res = gmail.scan(days)
     if not res.get("ok"):
         raise HTTPException(400, res.get("error", "Scan failed"))
+    return res
+
+
+# ---------------- updates ----------------
+
+@app.get("/api/update")
+def update_check(force: bool = False):
+    res = updater.check(force=force)
+    res.update(updater.status())
+    return res
+
+
+@app.post("/api/update")
+def update_apply(request: Request):
+    _cookie_only(request)
+    res = updater.apply()
+    if not res.get("ok"):
+        raise HTTPException(400, res.get("error"))
     return res
 
 

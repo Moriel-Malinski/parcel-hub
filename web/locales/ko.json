@@ -196,5 +196,13 @@
   "quota_low": "17TRACK 할당량이 {n}개만 남았어요. 설정에서 Ship24 키를 예비로 추가하세요.",
   "install_banner": "이 기기에 ParcelHub를 앱으로 설치하세요",
   "install_ios": "ParcelHub 설치: 공유 버튼을 누른 뒤 ‘홈 화면에 추가’를 누르세요",
-  "not_now": "나중에"
+  "not_now": "나중에",
+  "check_updates": "업데이트 확인",
+  "up_to_date": "최신 버전이에요",
+  "update_available": "{v} 버전이 나왔어요",
+  "update_now": "지금 업데이트",
+  "updating": "업데이트 중… 몇 초 후 ParcelHub가 다시 시작돼요. 설정과 택배는 그대로 유지돼요.",
+  "update_done": "{v} 버전으로 업데이트됐어요",
+  "whats_new": "새로운 기능",
+  "update_off": "여기서는 원클릭 업데이트가 꺼져 있어요. update.ps1 또는 git pull로 업데이트하세요."
 }

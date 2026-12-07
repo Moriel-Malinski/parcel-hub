@@ -276,6 +276,16 @@
     drawList(archived);
 
     if (!archived) showInstallBanner();
+    if (!archived) api("/api/update").then((u) => {
+      if (!u.available || localStorage.getItem("ph_update_hidden") === u.latest) return;
+      const b = document.createElement("div");
+      b.className = "banner install";
+      b.innerHTML = `<span class="grow">🔄 ${esc(T("update_available", { v: u.latest }))}</span>
+        <a class="btn primary small" href="#/settings">${esc(T("update_now"))}</a>
+        <button class="btn small" aria-label="${esc(T("not_now"))}">✕</button>`;
+      b.querySelector("button").onclick = () => { localStorage.setItem("ph_update_hidden", u.latest); b.remove(); };
+      document.querySelector(".wrap .sub")?.after(b);
+    }).catch(() => {});
     if (!archived && state.provider === "17track") {
       api("/api/provider").then((r) => {
         const q = r.quota;
@@ -479,6 +489,11 @@
       <div class="wrap">
         ${topBar(T("settings"), { back: true })}
         <div class="version-chip">ParcelHub v${esc(state.version || "?")}</div>
+        <section class="panel" id="updatePanel">
+          <div class="row"><b class="grow">🔄 ${esc(T("check_updates"))}</b>
+            <button class="btn small" id="updCheck">${esc(T("check_updates"))}</button></div>
+          <div id="updBody" class="small" style="margin-top:8px"></div>
+        </section>
 
         <section class="panel">
           <h3>${esc(T("language"))}</h3>
@@ -604,6 +619,8 @@
 
     drawTokens();
     drawCarriers();
+    drawUpdate(false);
+    document.getElementById("updCheck").onclick = () => drawUpdate(true);
     document.getElementById("tokCreate").onclick = async () => {
       try {
         const r = await api("/api/tokens", { method: "POST", body: { name: document.getElementById("tokName").value } });
@@ -627,6 +644,47 @@
     api("/api/provider").then((r) => {
       if (r.quota && r.quota.remaining != null) document.getElementById("quota").textContent = `· ${T("quota")}: ${r.quota.remaining}/${r.quota.total}`;
     }).catch(() => {});
+  }
+
+  async function drawUpdate(force) {
+    const box = document.getElementById("updBody");
+    if (!box) return;
+    let u;
+    try { u = await api(`/api/update${force ? "?force=true" : ""}`); } catch (e) { box.textContent = e.message; return; }
+    if (u.error && !u.latest) { box.innerHTML = `<span class="error-box">${esc(u.error)}</span>`; return; }
+    if (!u.available) { box.innerHTML = `<span class="muted">✓ ${esc(T("up_to_date"))} (v${esc(u.current)})</span>`; return; }
+    box.innerHTML = `
+      <div class="ok-box" style="color:var(--accent);background:var(--accent-soft)">${esc(T("update_available", { v: u.latest }))}</div>
+      ${u.notes && u.notes.length ? `<b>${esc(T("whats_new"))}</b>${u.notes.map((n) => `
+        <div style="margin-top:6px"><span class="mono">v${esc(n.version)}</span> ${esc(n.title)}
+          <ul class="howto" style="margin:4px 0">${n.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>`).join("")}` : ""}
+      ${u.allowed ? `<button class="btn primary" id="updApply">⬇ ${esc(T("update_now"))}</button>`
+                  : `<p class="muted">${esc(T("update_off"))}</p>`}`;
+    const b = document.getElementById("updApply");
+    if (b) b.onclick = () => runUpdate(u.latest);
+  }
+
+  async function runUpdate(target) {
+    try { await api("/api/update", { method: "POST" }); } catch (e) { toast(e.message); return; }
+    const overlay = document.createElement("div");
+    overlay.className = "sheet-backdrop";
+    overlay.innerHTML = `<div class="sheet" style="text-align:center;padding:28px">
+      <img src="/icon.svg" alt="" width="64"><p style="margin:14px 0 0">${esc(T("updating"))}</p></div>`;
+    document.body.appendChild(overlay);
+    const started = Date.now();
+    const poll = async () => {
+      try {
+        const st = await fetch("/api/status", { cache: "no-store" }).then((r) => r.json());
+        if (st.version && st.version !== state.version) {
+          localStorage.setItem("ph_updated_to", st.version);
+          location.reload();
+          return;
+        }
+      } catch { /* restarting */ }
+      if (Date.now() - started < 180000) setTimeout(poll, 2000);
+      else { overlay.remove(); toast("Update is taking long. Check the ParcelHub window on the computer."); }
+    };
+    setTimeout(poll, 4000);
   }
 
   async function drawCarriers() {
@@ -875,6 +933,8 @@
       if (!st.logged_in) return route("#/login");
     } catch (e) { toast(e.message); }
     render();
+    const upd = localStorage.getItem("ph_updated_to");
+    if (upd) { localStorage.removeItem("ph_updated_to"); setTimeout(() => toast(T("update_done", { v: upd })), 600); }
     // Refresh the list when the app comes back to the foreground.
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible" && (location.hash === "" || location.hash === "#/")) render();
