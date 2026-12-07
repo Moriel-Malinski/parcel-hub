@@ -46,7 +46,11 @@ See [docs/FREE_TIER.md](docs/FREE_TIER.md) for step-by-step sign-up, or let Clau
 
 You need **Python 3.10+**.
 
-**Windows**: double-click `start.bat`.
+**Windows**: double-click `start.bat` in File Explorer. Or, in PowerShell inside the `parcel-hub` folder:
+```powershell
+.\start.ps1
+```
+(`start.sh` is for macOS/Linux only; its lines don't work in PowerShell.)
 
 **macOS / Linux**:
 ```bash
