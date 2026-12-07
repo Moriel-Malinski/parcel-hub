@@ -3,8 +3,6 @@
 <h1 align="center">ParcelHub</h1>
 <p align="center"><b>All your packages in one place.</b> A self-hosted package tracker that runs on your own computer,<br>finds tracking numbers in your Gmail, and works on Android and iPhone through the browser.</p>
 
-<p align="center"><a href="#-עברית">עברית למטה ↓</a></p>
-
 ---
 
 ## Why
@@ -20,7 +18,7 @@ ParcelHub puts them together:
 - **Gmail import**: reads shipping emails and adds the tracking numbers by itself.
 - **Ask your AI assistant**: a built-in plugin (MCP server) lets Claude, Cursor and other assistants answer "when is my AliExpress order coming?" from your ParcelHub. See [docs/AI_AGENTS.md](docs/AI_AGENTS.md).
 - **Paste anything**: paste an SMS or email and it picks out the tracking numbers.
-- **15 languages** (English, עברית, العربية, Русский, Українська, Español, Français, Deutsch, Italiano, Português, Türkçe, हिन्दी, 中文, 日本語, 한국어), right-to-left aware, light and dark mode.
+- **15 languages** (English, Hebrew, Arabic, Russian, Ukrainian, Spanish, French, German, Italian, Portuguese, Turkish, Hindi, Chinese, Japanese, Korean), right-to-left aware, light and dark mode.
 - **Step-by-step Getting started guide** and Help page built into the app.
 - **On your screen**: install it as an app on your computer (own window and icon), a Desktop icon on Windows, and a QR code to open it on your phone. No app store needed.
 - **Private by design**: your data stays in one SQLite file on your computer. No account, no cloud, no tracking.
@@ -159,18 +157,3 @@ Ideas and pull requests are welcome.
 ## License
 
 MIT
-
----
-
-## 🇮🇱 עברית
-
-**ParcelHub** הוא מעקב חבילות שרץ על המחשב שלך בבית. כל החבילות במקום אחד, מקובצות לפי מה שחשוב: מחכה לך באיסוף, מגיע היום, בדרך, במכס, נמסר. לכל חבילה יש את כל המסלול, תאריך הגעה משוער, ואזהרה אם היא תקועה.
-
-- **ייבוא מ-Gmail**: מוצא מספרי מעקב במיילים של משלוחים לבד (קריאה בלבד).
-- **הדבקה**: מדביקים SMS או מייל והוא מוציא ממנו את מספרי המעקב.
-- **עובד באנדרואיד ובאייפון** דרך הדפדפן, ואפשר להוסיף למסך הבית.
-- **פרטי**: הנתונים נשארים בקובץ אחד במחשב שלך.
-
-**התחלה מהירה:** ב-Windows לחיצה כפולה על `start.bat`. פותחים את הכתובת שמופיעה בחלון, מקלידים את קוד ההתקנה ובוחרים סיסמה. בהגדרות מדביקים מפתח 17TRACK חינמי ומחברים Gmail עם סיסמת אפליקציה.
-
-**מחוץ לבית:** מתקינים Tailscale במחשב ובטלפון באותו חשבון ונכנסים ל-`http://<שם-המחשב>:8787`. ההסבר המלא ב-[docs/TAILSCALE.md](docs/TAILSCALE.md).
