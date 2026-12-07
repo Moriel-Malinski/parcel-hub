@@ -13,7 +13,7 @@ from email.header import decode_header, make_header
 from email.utils import parseaddr, parsedate_to_datetime
 
 from . import db, settings, tracker
-from .detect import find_tracking_numbers
+from .detect import DETECTOR_VERSION, find_tracking_numbers
 
 log = logging.getLogger("parcelhub")
 
@@ -101,6 +101,11 @@ def scan(days: int | None = None) -> dict:
     if not address or not password:
         return {"ok": False, "error": "Gmail is not connected"}
     days = int(days or cfg.get("gmail_scan_days") or 30)
+
+    if db.kv_get("detector_version") != DETECTOR_VERSION:
+        with db.tx() as c:
+            c.execute("DELETE FROM scanned_emails")
+        db.kv_set("detector_version", DETECTOR_VERSION)
 
     added, seen_msgs = [], 0
     try:

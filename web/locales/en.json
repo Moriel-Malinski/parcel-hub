@@ -177,5 +177,14 @@
   "q4": "Where is my data?",
   "a4": "Only on your computer, in the data folder next to the app. Only tracking numbers are sent, to the tracking service you chose.",
   "q5": "Does it cost money?",
-  "a5": "No. The free 17TRACK quota is used once per new tracking number. Archive delivered packages instead of deleting and re-adding them."
+  "a5": "No. The free 17TRACK quota is used once per new tracking number. Archive delivered packages instead of deleting and re-adding them.",
+  "ai_agents": "AI agents",
+  "ai_help": "Let Claude, Cursor or another AI assistant answer questions like “When is my AliExpress order coming?”. Create a token, then paste the setup below into your assistant.",
+  "token_name": "Token name",
+  "create_token": "Create token",
+  "token_once": "Copy this now. The token won't be shown again.",
+  "revoke": "Revoke",
+  "no_tokens": "No tokens yet.",
+  "setup_guide": "Setup guide",
+  "claude_desktop_hint": "Claude Desktop: Settings → Developer → Edit Config, paste this, then restart Claude."
 }

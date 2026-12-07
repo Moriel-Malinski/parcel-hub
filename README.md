@@ -18,6 +18,7 @@ ParcelHub puts them together:
 - **Estimated arrival** and days since you ordered.
 - **"Stuck" warning** when a package hasn't moved for a week.
 - **Gmail import**: reads shipping emails and adds the tracking numbers by itself.
+- **Ask your AI assistant**: a built-in plugin (MCP server) lets Claude, Cursor and other assistants answer "when is my AliExpress order coming?" from your ParcelHub. See [docs/AI_AGENTS.md](docs/AI_AGENTS.md).
 - **Paste anything**: paste an SMS or email and it picks out the tracking numbers.
 - **15 languages** (English, עברית, العربية, Русский, Українська, Español, Français, Deutsch, Italiano, Português, Türkçe, हिन्दी, 中文, 日本語, 한국어), right-to-left aware, light and dark mode.
 - **Step-by-step Getting started guide** and Help page built into the app.
@@ -132,7 +133,8 @@ server/            FastAPI backend
   main.py          HTTP API, login, static files
   tracker.py       add / refresh packages, background schedule
   gmail.py         Gmail IMAP scanner
-  detect.py        tracking-number detection (UPU S10 check digits, UPS, Cainiao, …)
+  detect.py        tracking-number detection (UPU S10 check digits, UPS, Cainiao, Temu/Gaash, …)
+parcelhub_mcp.py   plugin for AI assistants (MCP server)
   providers/       17TRACK, Ship24, Demo
 web/               the app (plain HTML/CSS/JS, no build step)
 tests/             pytest

@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import logging
 import secrets
+import sys
 import time
 from contextlib import asynccontextmanager
 from collections import defaultdict
@@ -89,7 +90,21 @@ def _new_session(resp: Response, request: Request) -> None:
                     secure=request.url.scheme == "https")
 
 
+def _token_ok(request: Request) -> bool:
+    """AI agents and scripts authenticate with  Authorization: Bearer <token>."""
+    auth = request.headers.get("authorization", "")
+    if not auth.lower().startswith("bearer "):
+        return False
+    digest = hashlib.sha256(auth[7:].strip().encode()).hexdigest()
+    for t in db.kv_get("api_tokens", []):
+        if hmac.compare_digest(t["hash"], digest):
+            return True
+    return False
+
+
 def _logged_in(request: Request) -> bool:
+    if _token_ok(request):
+        return True
     token = request.cookies.get(COOKIE)
     if not token:
         return False
@@ -175,6 +190,7 @@ def logout(request: Request, response: Response):
 
 @app.post("/api/password")
 def change_password(body: PasswordIn, request: Request):
+    _cookie_only(request)
     if not check_password(body.current, settings.get("password_hash")):
         raise HTTPException(403, "Current password is wrong")
     if len(body.new) < 6:
@@ -276,7 +292,8 @@ def get_settings():
 
 
 @app.put("/api/settings")
-def put_settings(body: dict):
+def put_settings(body: dict, request: Request):
+    _cookie_only(request)
     allowed = {"provider", "seventeentrack_key", "ship24_key", "gmail_address", "gmail_app_password",
                "gmail_scan_days", "gmail_auto_scan", "refresh_hours", "language"}
     changes = {}
@@ -332,6 +349,68 @@ def gmail_scan(days: int | None = None):
     return res
 
 
+# ---------------- search (used by the AI-agent plugin) ----------------
+
+@app.get("/api/search")
+def search(q: str = "", include_archived: bool = True):
+    """Find packages by name, store, tracking number, carrier, email subject or event text."""
+    words = [w.lower() for w in q.split() if w.strip()]
+    pkgs = tracker.list_packages(include_archived=include_archived)
+    if not words:
+        return {"packages": pkgs}
+    out = []
+    for p in pkgs:
+        hay = " ".join(str(p.get(k) or "") for k in
+                       ("title", "store", "tracking_number", "carrier", "email_subject", "last_event",
+                        "last_location", "status")).lower()
+        if not all(w in hay for w in words):
+            ev = db.query("SELECT description, location FROM events WHERE package_id = ?", (p["id"],))
+            hay += " " + " ".join(f"{e['description']} {e['location'] or ''}" for e in ev).lower()
+        if all(w in hay for w in words):
+            out.append(p)
+    return {"packages": out}
+
+
+# ---------------- API tokens for AI agents ----------------
+
+class TokenIn(BaseModel):
+    name: str
+
+
+def _cookie_only(request: Request) -> None:
+    # Tokens can't create or delete tokens: only someone logged in to the app can.
+    if request.headers.get("authorization"):
+        raise HTTPException(403, "Manage tokens from the ParcelHub app")
+
+
+@app.get("/api/tokens")
+def list_tokens(request: Request):
+    _cookie_only(request)
+    return {"tokens": [{"id": t["id"], "name": t["name"], "created_at": t["created_at"], "hint": t["hint"]}
+                       for t in db.kv_get("api_tokens", [])]}
+
+
+@app.post("/api/tokens")
+def create_token(body: TokenIn, request: Request):
+    _cookie_only(request)
+    token = "ph_" + secrets.token_urlsafe(32)
+    tokens = db.kv_get("api_tokens", [])
+    item = {"id": secrets.token_hex(6), "name": (body.name or "AI agent").strip()[:60],
+            "created_at": db.now_iso(), "hint": token[-4:],
+            "hash": hashlib.sha256(token.encode()).hexdigest()}
+    tokens.append(item)
+    db.kv_set("api_tokens", tokens)
+    # The full token is shown once and never stored in readable form.
+    return {"token": token, "id": item["id"], "name": item["name"]}
+
+
+@app.delete("/api/tokens/{tid}")
+def delete_token(tid: str, request: Request):
+    _cookie_only(request)
+    db.kv_set("api_tokens", [t for t in db.kv_get("api_tokens", []) if t["id"] != tid])
+    return {"ok": True}
+
+
 # ---------------- addresses & QR ----------------
 
 @app.get("/api/info")
@@ -340,6 +419,9 @@ def info(request: Request):
     data = netinfo.addresses(port)
     data["version"] = __version__
     data["current"] = str(request.base_url).rstrip("/")
+    data["local_url"] = f"http://localhost:{port}"
+    data["python"] = sys.executable
+    data["mcp_script"] = str(Path(__file__).resolve().parent.parent / "parcelhub_mcp.py")
     return data
 
 

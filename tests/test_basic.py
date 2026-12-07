@@ -48,3 +48,28 @@ def test_flow():
     assert c.post("/api/logout").status_code == 200
     assert c.post("/api/login", json={"password": "nope"}).status_code == 403
     assert c.post("/api/login", json={"password": "secret1"}).status_code == 200
+
+
+def test_tokens_and_search():
+    c = TestClient(app)
+    c.post("/api/login", json={"password": "secret1"})
+    c.post("/api/packages", json={"tracking_number": "YT1234567890123456", "title": "Cables", "store": "AliExpress"})
+    tok = c.post("/api/tokens", json={"name": "agent"}).json()["token"]
+    a = TestClient(app)
+    h = {"Authorization": f"Bearer {tok}"}
+    found = a.get("/api/search", params={"q": "aliexpress"}, headers=h).json()["packages"]
+    assert {p["tracking_number"] for p in found} >= {"YT1234567890123456"}
+    assert a.get("/api/tokens", headers=h).status_code == 403
+    assert a.put("/api/settings", json={"provider": "demo"}, headers=h).status_code == 403
+    assert a.get("/api/packages", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    tid = c.get("/api/tokens").json()["tokens"][0]["id"]
+    c.delete(f"/api/tokens/{tid}")
+    assert a.get("/api/packages", headers=h).status_code == 401
+
+
+def test_temu_gaash_email():
+    text = ("ההזמנה שלך נשלחה ומספר המעקב מוכן. מספר המעקב של Gaash הינו TMU012349554. "
+            "מזהה הזמנה: PO-097-01277879675511374")
+    assert find_tracking_numbers(text) == ["TMU012349554"]
+    assert find_tracking_numbers("Your DHL tracking number is 1234567890.") == ["1234567890"]
+    assert find_tracking_numbers("הזמנה חדשה מס' 10763") == []

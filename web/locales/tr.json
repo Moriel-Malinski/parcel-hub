@@ -177,5 +177,14 @@
   "q4": "Verilerim nerede?",
   "a4": "Yalnızca bilgisayarında, uygulamanın yanındaki data klasöründe. Sadece takip numaraları, seçtiğin takip servisine gönderilir.",
   "q5": "Ücretli mi?",
-  "a5": "Hayır. Ücretsiz 17TRACK kotası her yeni numara için bir kez kullanılır. Teslim edilen kargoları silip yeniden eklemek yerine arşivle."
+  "a5": "Hayır. Ücretsiz 17TRACK kotası her yeni numara için bir kez kullanılır. Teslim edilen kargoları silip yeniden eklemek yerine arşivle.",
+  "ai_agents": "Yapay zekâ ajanları",
+  "ai_help": "Claude, Cursor veya başka bir yapay zekâ asistanının “AliExpress siparişim ne zaman gelir?” gibi soruları yanıtlamasını sağla. Bir token oluştur, sonra aşağıdaki ayarı asistanına yapıştır.",
+  "token_name": "Token adı",
+  "create_token": "Token oluştur",
+  "token_once": "Şimdi kopyala. Token bir daha gösterilmeyecek.",
+  "revoke": "İptal et",
+  "no_tokens": "Henüz token yok.",
+  "setup_guide": "Kurulum rehberi",
+  "claude_desktop_hint": "Claude Desktop: Ayarlar → Developer → Edit Config, bunu yapıştır ve Claude'u yeniden başlat."
 }

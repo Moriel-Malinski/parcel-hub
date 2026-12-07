@@ -177,5 +177,14 @@
   "q4": "Onde ficam meus dados?",
   "a4": "Só no seu computador, na pasta data ao lado do app. Apenas os códigos de rastreio são enviados, para o serviço que você escolheu.",
   "q5": "É pago?",
-  "a5": "Não. A cota gratuita do 17TRACK é usada uma vez por código novo. Arquive as encomendas entregues em vez de excluir e adicionar de novo."
+  "a5": "Não. A cota gratuita do 17TRACK é usada uma vez por código novo. Arquive as encomendas entregues em vez de excluir e adicionar de novo.",
+  "ai_agents": "Agentes de IA",
+  "ai_help": "Deixe o Claude, o Cursor ou outro assistente de IA responder perguntas como “Quando chega meu pedido do AliExpress?”. Crie um token e cole a configuração abaixo no seu assistente.",
+  "token_name": "Nome do token",
+  "create_token": "Criar token",
+  "token_once": "Copie agora. O token não será mostrado de novo.",
+  "revoke": "Revogar",
+  "no_tokens": "Nenhum token ainda.",
+  "setup_guide": "Guia de configuração",
+  "claude_desktop_hint": "Claude Desktop: Configurações → Developer → Edit Config, cole isto e reinicie o Claude."
 }

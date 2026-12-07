@@ -177,5 +177,14 @@
   "q4": "Wo sind meine Daten?",
   "a4": "Nur auf deinem Computer, im Ordner data neben der App. Nur Sendungsnummern werden gesendet, an den gewählten Tracking-Dienst.",
   "q5": "Kostet das etwas?",
-  "a5": "Nein. Das kostenlose 17TRACK-Kontingent wird einmal pro neuer Sendungsnummer verbraucht. Archiviere zugestellte Pakete, statt sie zu löschen und neu hinzuzufügen."
+  "a5": "Nein. Das kostenlose 17TRACK-Kontingent wird einmal pro neuer Sendungsnummer verbraucht. Archiviere zugestellte Pakete, statt sie zu löschen und neu hinzuzufügen.",
+  "ai_agents": "KI-Agenten",
+  "ai_help": "Lass Claude, Cursor oder einen anderen KI-Assistenten Fragen beantworten wie „Wann kommt meine AliExpress-Bestellung?“. Erstelle ein Token und füge die Einrichtung unten in deinen Assistenten ein.",
+  "token_name": "Token-Name",
+  "create_token": "Token erstellen",
+  "token_once": "Jetzt kopieren. Das Token wird nicht noch einmal angezeigt.",
+  "revoke": "Widerrufen",
+  "no_tokens": "Noch keine Tokens.",
+  "setup_guide": "Einrichtungsanleitung",
+  "claude_desktop_hint": "Claude Desktop: Einstellungen → Developer → Edit Config, dies einfügen und Claude neu starten."
 }

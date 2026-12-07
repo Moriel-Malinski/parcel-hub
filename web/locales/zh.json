@@ -177,5 +177,14 @@
   "q4": "我的数据在哪里？",
   "a4": "只在你的电脑上，位于应用旁边的 data 文件夹。只有运单号会发送给你选择的追踪服务。",
   "q5": "要花钱吗？",
-  "a5": "不用。17TRACK 免费额度每个新单号只用一次。已送达的包裹请归档，不要删除后再重新添加。"
+  "a5": "不用。17TRACK 免费额度每个新单号只用一次。已送达的包裹请归档，不要删除后再重新添加。",
+  "ai_agents": "AI 助手",
+  "ai_help": "让 Claude、Cursor 或其他 AI 助手回答“我的 AliExpress 订单什么时候到？”这类问题。创建一个令牌，然后把下面的配置粘贴到你的助手中。",
+  "token_name": "令牌名称",
+  "create_token": "创建令牌",
+  "token_once": "请立即复制。令牌不会再次显示。",
+  "revoke": "撤销",
+  "no_tokens": "还没有令牌。",
+  "setup_guide": "设置指南",
+  "claude_desktop_hint": "Claude Desktop：设置 → Developer → Edit Config，粘贴以下内容，然后重启 Claude。"
 }

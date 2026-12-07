@@ -7,6 +7,9 @@ and phone numbers don't end up as packages.
 """
 import re
 
+# Bump when detection improves: Gmail emails that were already checked get checked again.
+DETECTOR_VERSION = 2
+
 # UPU S10: 2 letters, 8 digits + check digit, 2-letter country (e.g. RR123456785IL)
 S10_RE = re.compile(r"\b([A-Z]{2})(\d{8})(\d)([A-Z]{2})\b")
 S10_WEIGHTS = [8, 6, 4, 2, 3, 5, 9, 7]
@@ -21,6 +24,7 @@ STRONG_PATTERNS = [
     ("J&T", re.compile(r"\b(JT\d{13})\b")),
     ("SF Express", re.compile(r"\b(SF\d{12,13})\b")),
     ("Amazon", re.compile(r"\b(TBA\d{12})\b")),
+    ("Temu / Gaash", re.compile(r"\b(TMU\d{9,12})\b")),
 ]
 
 CONTEXT_WORDS = [
@@ -35,10 +39,13 @@ CONTEXT_WORDS = [
     r"номер\s*отслеживания",
     r"трек[-\s]?номер",
 ]
-CONTEXT_RE = re.compile(
-    r"(?:" + "|".join(CONTEXT_WORDS) + r")\s*[:：#\-–]?\s*(?:is\s*)?([A-Z0-9][A-Z0-9\-]{7,34})",
-    re.IGNORECASE,
-)
+KEYWORD_RE = re.compile(r"(?:" + "|".join(CONTEXT_WORDS) + r")", re.IGNORECASE)
+# After a keyword, the number may come a few words later:
+# "מספר המעקב של Gaash הינו TMU012349554", "tracking number for your DHL parcel is 1234567890".
+WINDOW = 90
+TOKEN_RE = re.compile(r"(?<![A-Za-z0-9\-])([A-Za-z0-9][A-Za-z0-9\-]{7,34})(?![A-Za-z0-9\-])")
+# Order numbers, not tracking numbers.
+ORDER_ID_RE = re.compile(r"^(?:PO-|#)", re.IGNORECASE)
 
 # Things that look like numbers but are not tracking numbers.
 BLOCKLIST = re.compile(r"^(?:\d{1,3}(?:-\d+)*|0\d{8,9}|\+?\d{11,13}|20\d{2}\d{4})$")
@@ -88,13 +95,18 @@ def find_tracking_numbers(text: str) -> list[str]:
     for _, rx in STRONG_PATTERNS:
         for m in rx.finditer(upper):
             found.append(m.group(1))
-    for m in CONTEXT_RE.finditer(text):
-        n = normalize(m.group(1))
-        if len(n) < 8 or not re.search(r"\d", n) or BLOCKLIST.match(n):
-            continue
-        if re.fullmatch(r"[A-Z]+", n):
-            continue
-        found.append(n)
+    for kw in KEYWORD_RE.finditer(text):
+        window = text[kw.end():kw.end() + WINDOW]
+        window = re.split(r"[.!?\n]\s", window, maxsplit=1)[0]  # stay in the same sentence
+        for m in TOKEN_RE.finditer(window):
+            raw = m.group(1)
+            if ORDER_ID_RE.match(raw):
+                continue
+            n = normalize(raw)
+            if len(n) < 8 or not re.search(r"\d", n) or not re.search(r"\d{4}", n) or BLOCKLIST.match(n):
+                continue
+            found.append(n)
+            break
 
     seen, out = set(), []
     for n in found:

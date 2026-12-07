@@ -484,6 +484,17 @@
         </section>
 
         <section class="panel">
+          <h3>🤖 ${esc(T("ai_agents"))}</h3>
+          <p class="muted small">${esc(T("ai_help"))} <a href="https://github.com/Moriel-Malinski/parcel-hub/blob/main/docs/AI_AGENTS.md" target="_blank" rel="noopener noreferrer">${esc(T("setup_guide"))}</a></p>
+          <div id="tokenList" class="small"></div>
+          <div class="row" style="margin-top:10px">
+            <input class="grow" type="text" id="tokName" placeholder="${esc(T("token_name"))}" value="Claude Desktop">
+            <button class="btn" id="tokCreate">${esc(T("create_token"))}</button>
+          </div>
+          <div id="tokNew"></div>
+        </section>
+
+        <section class="panel">
           <h3>${esc(T("security"))}</h3>
           <label class="field"><span>${esc(T("current_password"))}</span><input id="pwCur" type="password" autocomplete="current-password"></label>
           <label class="field"><span>${esc(T("new_password"))}</span><input id="pwNew" type="password" autocomplete="new-password" minlength="6"></label>
@@ -546,9 +557,45 @@
     };
     document.getElementById("logoutBtn").onclick = async () => { await api("/api/logout", { method: "POST" }); route("#/login"); };
 
+    drawTokens();
+    document.getElementById("tokCreate").onclick = async () => {
+      try {
+        const r = await api("/api/tokens", { method: "POST", body: { name: document.getElementById("tokName").value } });
+        const info = await api("/api/info");
+        const cfg = JSON.stringify({ mcpServers: { parcelhub: {
+          command: info.python, args: [info.mcp_script],
+          env: { PARCELHUB_URL: info.local_url, PARCELHUB_TOKEN: r.token } } } }, null, 2);
+        document.getElementById("tokNew").innerHTML = `
+          <div class="ok-box">${ICON.check}<span>${esc(T("token_once"))}</span></div>
+          <p class="small">${esc(T("claude_desktop_hint"))}</p>
+          <textarea class="mono small" readonly id="tokCfg" style="min-height:190px">${esc(cfg)}</textarea>
+          <div class="row"><button class="btn small" id="tokCopy">${esc(T("copy"))}</button></div>`;
+        document.getElementById("tokCopy").onclick = async () => {
+          try { await navigator.clipboard.writeText(cfg); toast(T("copied")); }
+          catch { document.getElementById("tokCfg").select(); }
+        };
+        drawTokens();
+      } catch (e) { toast(e.message); }
+    };
+
     api("/api/provider").then((r) => {
       if (r.quota && r.quota.remaining != null) document.getElementById("quota").textContent = `· ${T("quota")}: ${r.quota.remaining}/${r.quota.total}`;
     }).catch(() => {});
+  }
+
+  async function drawTokens() {
+    const box = document.getElementById("tokenList");
+    if (!box) return;
+    const { tokens } = await api("/api/tokens");
+    box.innerHTML = tokens.length ? tokens.map((t) => `
+      <div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0">
+        <span>🔑 ${esc(t.name)} <span class="muted mono">…${esc(t.hint)}</span> <span class="muted">· ${esc(rel(t.created_at))}</span></span>
+        <button class="btn small danger" data-revoke="${esc(t.id)}">${esc(T("revoke"))}</button>
+      </div>`).join("") : `<span class="muted">${esc(T("no_tokens"))}</span>`;
+    box.querySelectorAll("[data-revoke]").forEach((b) => (b.onclick = async () => {
+      await api(`/api/tokens/${b.dataset.revoke}`, { method: "DELETE" });
+      drawTokens();
+    }));
   }
 
   // ---------- menu ----------
