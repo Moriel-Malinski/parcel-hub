@@ -60,10 +60,9 @@ You need **Python 3.10+**.
 ./start.sh
 ```
 
-**Docker**:
+**Always-on server (Docker)**: one line on a Linux server with Tailscale. See [docs/SERVER.md](docs/SERVER.md).
 ```bash
-docker compose up -d
-docker compose logs parcelhub   # shows the first-run setup code
+curl -fsSL https://raw.githubusercontent.com/Moriel-Malinski/parcel-hub/main/install-server.sh | bash
 ```
 
 The window shows something like:

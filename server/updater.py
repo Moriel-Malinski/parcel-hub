@@ -6,7 +6,7 @@
   (never data/, .env, .venv/, custom_carriers/), installs requirements and
   restarts ParcelHub.
 
-Set PARCELHUB_SELF_UPDATE=0 to turn one-click updates off (e.g. in Docker).
+Set PARCELHUB_SELF_UPDATE=0 to turn one-click updates off.
 """
 import io
 import logging
@@ -44,7 +44,11 @@ def _v(s: str) -> tuple:
 def self_update_allowed() -> bool:
     if os.environ.get("PARCELHUB_SELF_UPDATE", "1") == "0":
         return False
-    return not Path("/.dockerenv").exists()
+    # In Docker, updating works only when the code folder is mounted from the host
+    # (as in docker-compose.yml); otherwise the update would vanish on the next restart.
+    if Path("/.dockerenv").exists() and not os.access(APP_DIR / "run.py", os.W_OK):
+        return False
+    return True
 
 
 def _raw(path: str) -> str:

@@ -1,12 +1,21 @@
+# ParcelHub in Docker.
+#   docker compose up -d --build      start (and rebuild after code changes)
+#   docker compose logs -f            logs (first run shows the setup code)
 services:
   parcelhub:
     build: .
     container_name: parcelhub
     restart: unless-stopped
     ports:
-      - "8787:8787"
+      # 127.0.0.1 only: Docker would otherwise bypass the firewall and open it to the internet.
+      # Reach it through Tailscale (tailscale serve) instead.
+      - "127.0.0.1:${PARCELHUB_PORT:-8787}:8787"
     volumes:
-      - ./data:/app/data
+      # The code folder is mounted, so "Update now" in the app updates it in place.
+      # Your data stays in ./data on the host.
+      - .:/app
+    environment:
+      - PARCELHUB_DATA=/app/data
     env_file:
       - path: .env
         required: false

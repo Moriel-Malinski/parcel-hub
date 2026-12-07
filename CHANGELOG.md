@@ -3,6 +3,11 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.6.1 — Always-on server with Docker
+- One-line install on a Linux server: Docker, starts on boot, reachable only through Tailscale
+- One-click updates work inside Docker too
+- update.ps1 now downloads the newest version from GitHub
+
 ## 0.6.0 — One-click updates
 - ParcelHub checks GitHub for new versions every 12 hours
 - "Update now" button: backs up your data, updates the code and restarts by itself

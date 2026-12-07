@@ -1,0 +1,10 @@
+# Never bake private data or secrets into the image.
+data/
+.env
+.venv/
+venv/
+custom_carriers/
+.git/
+__pycache__/
+*.pyc
+.pytest_cache/
