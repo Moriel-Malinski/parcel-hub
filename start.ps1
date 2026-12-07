@@ -13,9 +13,12 @@ if (-not $py) {
     exit 1
 }
 
-if (-not (Test-Path ".venv")) {
+$venvPy = ".\.venv\Scripts\python.exe"
+if (-not (Test-Path $venvPy)) {
+    if (Test-Path ".venv") { Remove-Item -Recurse -Force ".venv" }
     Write-Host "Creating Python environment (first run only)..."
-    & $py[0] $py[1..9] -m venv .venv
+    & $py[0] $py[1..9] -m venv .venv 2>$null
 }
-& ".\.venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r requirements.txt
-& ".\.venv\Scripts\python.exe" run.py @args
+if (Test-Path $venvPy) { $run = @($venvPy) } else { Write-Host "Using your main Python."; $run = $py }
+& $run[0] $run[1..9] -m pip install -q --disable-pip-version-check --no-cache-dir -r requirements.txt
+& $run[0] $run[1..9] run.py @args
