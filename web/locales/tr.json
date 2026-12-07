@@ -193,5 +193,8 @@
   "custom_carrier": "Senin · ",
   "key_needed": "Ücretsiz anahtar gerekir",
   "no_key": "Anahtarsız",
-  "quota_low": "17TRACK kotanda yalnızca {n} takip numarası kaldı. Yedek olarak Ayarlar'dan bir Ship24 anahtarı ekle."
+  "quota_low": "17TRACK kotanda yalnızca {n} takip numarası kaldı. Yedek olarak Ayarlar'dan bir Ship24 anahtarı ekle.",
+  "install_banner": "ParcelHub'ı bu cihaza uygulama olarak yükle",
+  "install_ios": "ParcelHub'ı yüklemek için: Paylaş düğmesine, sonra “Ana Ekrana Ekle”ye dokun",
+  "not_now": "Şimdi değil"
 }

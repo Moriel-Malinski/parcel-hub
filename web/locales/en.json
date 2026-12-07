@@ -193,5 +193,8 @@
   "custom_carrier": "Your own · ",
   "key_needed": "Needs a free key",
   "no_key": "No key needed",
-  "quota_low": "Only {n} 17TRACK tracking numbers left in your quota. Add a Ship24 key in Settings as a backup."
+  "quota_low": "Only {n} 17TRACK tracking numbers left in your quota. Add a Ship24 key in Settings as a backup.",
+  "install_banner": "Install ParcelHub as an app on this device",
+  "install_ios": "Install ParcelHub: tap the Share button, then “Add to Home Screen”",
+  "not_now": "Not now"
 }

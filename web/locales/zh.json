@@ -193,5 +193,8 @@
   "custom_carrier": "自定义 · ",
   "key_needed": "需要免费密钥",
   "no_key": "无需密钥",
-  "quota_low": "17TRACK 额度只剩 {n} 个运单号。请在设置中添加 Ship24 密钥作为备用。"
+  "quota_low": "17TRACK 额度只剩 {n} 个运单号。请在设置中添加 Ship24 密钥作为备用。",
+  "install_banner": "将 ParcelHub 安装为此设备上的应用",
+  "install_ios": "安装 ParcelHub：点分享按钮，再点“添加到主屏幕”",
+  "not_now": "以后再说"
 }

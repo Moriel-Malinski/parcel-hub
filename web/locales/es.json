@@ -193,5 +193,8 @@
   "custom_carrier": "Tuyo · ",
   "key_needed": "Necesita clave gratuita",
   "no_key": "Sin clave",
-  "quota_low": "Solo quedan {n} números en tu cuota de 17TRACK. Añade una clave de Ship24 en Ajustes como respaldo."
+  "quota_low": "Solo quedan {n} números en tu cuota de 17TRACK. Añade una clave de Ship24 en Ajustes como respaldo.",
+  "install_banner": "Instala ParcelHub como app en este dispositivo",
+  "install_ios": "Para instalar ParcelHub: toca Compartir y luego «Añadir a pantalla de inicio»",
+  "not_now": "Ahora no"
 }

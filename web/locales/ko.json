@@ -193,5 +193,8 @@
   "custom_carrier": "내 것 · ",
   "key_needed": "무료 키 필요",
   "no_key": "키 필요 없음",
-  "quota_low": "17TRACK 할당량이 {n}개만 남았어요. 설정에서 Ship24 키를 예비로 추가하세요."
+  "quota_low": "17TRACK 할당량이 {n}개만 남았어요. 설정에서 Ship24 키를 예비로 추가하세요.",
+  "install_banner": "이 기기에 ParcelHub를 앱으로 설치하세요",
+  "install_ios": "ParcelHub 설치: 공유 버튼을 누른 뒤 ‘홈 화면에 추가’를 누르세요",
+  "not_now": "나중에"
 }

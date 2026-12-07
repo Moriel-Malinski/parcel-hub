@@ -193,5 +193,8 @@
   "custom_carrier": "独自 · ",
   "key_needed": "無料キーが必要",
   "no_key": "キー不要",
-  "quota_low": "17TRACK の残り枠はあと {n} 件です。予備として設定で Ship24 のキーを追加してください。"
+  "quota_low": "17TRACK の残り枠はあと {n} 件です。予備として設定で Ship24 のキーを追加してください。",
+  "install_banner": "ParcelHub をこの端末にアプリとしてインストール",
+  "install_ios": "ParcelHub をインストールするには：共有ボタン →「ホーム画面に追加」",
+  "not_now": "今はしない"
 }

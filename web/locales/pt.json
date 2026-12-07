@@ -193,5 +193,8 @@
   "custom_carrier": "Sua · ",
   "key_needed": "Precisa de chave grátis",
   "no_key": "Sem chave",
-  "quota_low": "Restam apenas {n} códigos na sua cota do 17TRACK. Adicione uma chave do Ship24 nas Configurações como reserva."
+  "quota_low": "Restam apenas {n} códigos na sua cota do 17TRACK. Adicione uma chave do Ship24 nas Configurações como reserva.",
+  "install_banner": "Instale o ParcelHub como app neste aparelho",
+  "install_ios": "Para instalar o ParcelHub: toque em Compartilhar e depois em “Adicionar à Tela de Início”",
+  "not_now": "Agora não"
 }

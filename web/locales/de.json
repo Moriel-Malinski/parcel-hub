@@ -193,5 +193,8 @@
   "custom_carrier": "Eigener · ",
   "key_needed": "Braucht kostenlosen Schlüssel",
   "no_key": "Ohne Schlüssel",
-  "quota_low": "Nur noch {n} Sendungsnummern in deinem 17TRACK-Kontingent. Füge in den Einstellungen einen Ship24-Schlüssel als Reserve hinzu."
+  "quota_low": "Nur noch {n} Sendungsnummern in deinem 17TRACK-Kontingent. Füge in den Einstellungen einen Ship24-Schlüssel als Reserve hinzu.",
+  "install_banner": "ParcelHub als App auf diesem Gerät installieren",
+  "install_ios": "ParcelHub installieren: Teilen-Taste tippen, dann „Zum Home-Bildschirm“",
+  "not_now": "Nicht jetzt"
 }

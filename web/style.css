@@ -266,3 +266,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .carrier-row { border-bottom: 1px solid var(--line); padding: 10px 0; }
 .carrier-row:last-child { border-bottom: 0; }
 .banner.warn { background: color-mix(in srgb, var(--st-problem) 14%, transparent); color: var(--st-problem); font-weight: 600; }
+
+.banner.install { display: flex; align-items: center; gap: 10px; }
+.banner.install img { flex: none; border-radius: 8px; }

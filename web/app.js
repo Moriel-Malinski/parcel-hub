@@ -17,7 +17,33 @@
   const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
   // Chrome / Edge / Android offer "install" through this event.
-  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); state.installPrompt = e; });
+  // Chrome / Edge / Android: keep the install prompt and show our own "Install" banner on the main screen.
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    state.installPrompt = e;
+    showInstallBanner();
+  });
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+  function showInstallBanner() {
+    const anchor = document.querySelector(".wrap .sub");
+    if (!anchor || document.getElementById("installBanner") || isStandalone()) return;
+    const until = +localStorage.getItem("ph_install_dismissed_until") || 0;
+    if (Date.now() < until) return;
+    const canPrompt = !!state.installPrompt;
+    if (!canPrompt && !isIOS()) return;
+    const b = document.createElement("div");
+    b.id = "installBanner";
+    b.className = "banner install";
+    b.innerHTML = `<img src="/icon.svg" alt="" width="34" height="34">
+      <span class="grow">${esc(canPrompt ? T("install_banner") : T("install_ios"))}</span>
+      ${canPrompt ? `<button class="btn primary small" id="ibInstall">${esc(T("install_app"))}</button>` : ""}
+      <button class="btn small" id="ibClose" aria-label="${esc(T("not_now"))}">✕</button>`;
+    anchor.after(b);
+    const close = () => { b.remove(); localStorage.setItem("ph_install_dismissed_until", String(Date.now() + 7 * 86400000)); };
+    b.querySelector("#ibClose").onclick = close;
+    const ib = b.querySelector("#ibInstall");
+    if (ib) ib.onclick = async () => { await promptInstall(); b.remove(); };
+  }
   window.addEventListener("appinstalled", () => { state.installPrompt = null; toast(T("installed")); });
   async function promptInstall() {
     if (!state.installPrompt) return false;
@@ -249,6 +275,7 @@
     $app.querySelectorAll("[data-guide]").forEach((a) => (a.onclick = () => { state.guideStep = +a.dataset.guide; }));
     drawList(archived);
 
+    if (!archived) showInstallBanner();
     if (!archived && state.provider === "17track") {
       api("/api/provider").then((r) => {
         const q = r.quota;
