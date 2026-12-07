@@ -440,6 +440,7 @@
     $app.innerHTML = `
       <div class="wrap">
         ${topBar(T("settings"), { back: true })}
+        <div class="version-chip">ParcelHub v${esc(state.version || "?")}</div>
 
         <section class="panel">
           <h3>${esc(T("language"))}</h3>
@@ -605,7 +606,7 @@
     el.className = "sheet-backdrop";
     el.innerHTML = `
       <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(T("menu"))}">
-        <div class="sheet-head"><b>${esc(T("menu"))}</b><button class="icon-btn" data-close aria-label="${esc(T("close"))}">✕</button></div>
+        <div class="sheet-head"><b>${esc(T("menu"))} <span class="muted small" style="font-weight:400">v${esc(state.version || "?")}</span></b><button class="icon-btn" data-close aria-label="${esc(T("close"))}">✕</button></div>
         <a class="sheet-item" href="#/guide" data-go>🧭 <span>${esc(T("getting_started"))}</span></a>
         <a class="sheet-item" href="#/add" data-go>➕ <span>${esc(T("add_title"))}</span></a>
         ${canInstall ? `<button class="sheet-item" id="mInstall">📲 <span>${esc(T("install_app"))}</span></button>` : ""}
@@ -796,6 +797,7 @@
     try { await I18N.load("en"); } catch { /* offline: keys show */ }
     try {
       const st = await api("/api/status");
+      state.version = st.version;
       if (!localStorage.getItem("ph_lang") && st.language) state.lang = st.language;
       if (!LANGS.some((l) => l.code === state.lang)) state.lang = "en";
       await setLang(state.lang, { rerender: false });

@@ -259,3 +259,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .faq { border-top: 1px solid var(--line); padding: 12px 0; }
 .faq summary { cursor: pointer; font-weight: 600; }
 .faq p { margin: 8px 0 0; color: var(--muted); line-height: 1.5; }
+
+.version-chip { display: inline-block; margin: 4px 0 2px; padding: 4px 12px; border-radius: 99px;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: .85rem; direction: ltr; }
