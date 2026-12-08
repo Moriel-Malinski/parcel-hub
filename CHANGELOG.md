@@ -3,6 +3,9 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.9.1 — The top bar reaches the edges of the screen
+- The dark tint behind the top row now spans the whole width of the screen. On a phone where the app is drawn under the status bar, it used to show as a box with lighter strips at its sides
+
 ## 0.9.0 — Every step of the journey gets an icon and a name in your language
 - New: each step in a package's journey has an icon for its phase: label, picked up, warehouse, plane, ship, customs, courier's van, pickup point, home. A text message or an email gets the icon of what it says
 - New: steps are named in your language, in all 15: "Arrived in the destination country", "Released from customs", "Out for delivery". The carrier's own words stay under the name. Wording ParcelHub doesn't recognise is shown as it is

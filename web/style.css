@@ -100,8 +100,16 @@ a:hover { text-shadow: 0 0 12px rgba(34, 230, 255, 0.6); }
 .top {
   position: sticky; top: 0; z-index: 5;
   padding: calc(12px + env(safe-area-inset-top)) 0 10px;
+}
+/* The bar's tint and blur reach both edges of the screen, while the row inside keeps the page's width.
+   Under a see-through status bar a tint as wide as the page showed as a box, with the page's glow at its sides.
+   (What sticks out past a narrow window is cut off by "#app { overflow-x: clip }".) */
+.top::before {
+  content: ""; position: absolute; z-index: -1; inset-block: 0 -1px; inset-inline: calc(50% - 50vw);
   background: linear-gradient(180deg, rgba(5, 6, 13, 0.85) 0%, rgba(5, 6, 13, 0.55) 70%, transparent 100%);
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border-bottom: 1px solid transparent;
+  transition: box-shadow .25s ease, border-color .25s ease;
 }
 .top-row { display: flex; align-items: center; gap: 10px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.3rem; letter-spacing: 0.01em; }
@@ -429,8 +437,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 @keyframes ripple { to { transform: translate(-50%, -50%) scale(28); opacity: 0; } }
 
 /* Top bar shrinks once you scroll */
-.top { transition: padding .25s ease, box-shadow .25s ease, border-color .25s ease; border-bottom: 1px solid transparent; }
-.top.scrolled { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; border-bottom-color: color-mix(in srgb, var(--neon) 18%, transparent); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+.top { transition: padding .25s ease; border-bottom: 1px solid transparent; }
+.top.scrolled { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; }
+.top.scrolled::before { border-bottom-color: color-mix(in srgb, var(--neon) 18%, transparent); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
 .top .brand img, .top .brand { transition: all .25s ease; }
 .top.scrolled .brand { font-size: 1.1rem; }
 .top.scrolled .brand img { width: 28px; height: 28px; }
@@ -567,7 +576,7 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
     radial-gradient(30% 30% at 60% 85%, rgba(251, 207, 232, 0.55), transparent 70%);
 }
 [data-theme="glass"] body::after { display: none; }
-[data-theme="glass"] .top { background: linear-gradient(180deg, rgba(238, 242, 255, 0.9), rgba(238, 242, 255, 0.5) 70%, transparent); }
+[data-theme="glass"] .top::before { background: linear-gradient(180deg, rgba(238, 242, 255, 0.9), rgba(238, 242, 255, 0.5) 70%, transparent); }
 [data-theme="glass"] .brand span, [data-theme="glass"] .auth h1 { background: linear-gradient(90deg, #0f1430, #4c1d95); -webkit-background-clip: text; background-clip: text; }
 [data-theme="glass"] .pill, [data-theme="glass"] .hero .eta b { text-shadow: none; }
 [data-theme="glass"] .card-event, [data-theme="glass"] .legend dd { color: #334166; }
@@ -626,7 +635,7 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
 }
 [data-theme="classic"] body { background: #f6f3ee; }
 [data-theme="classic"] body::before, [data-theme="classic"] body::after, [data-theme="classic"] .card::after, [data-theme="classic"] .hero::after { display: none; }
-[data-theme="classic"] .top { background: rgba(246, 243, 238, 0.9); }
+[data-theme="classic"] .top::before { background: rgba(246, 243, 238, 0.9); }
 [data-theme="classic"] .brand span, [data-theme="classic"] .auth h1 { background: none; color: var(--text); -webkit-background-clip: initial; background-clip: initial; }
 [data-theme="classic"] .brand img, [data-theme="classic"] .empty img, [data-theme="classic"] .auth img { filter: none; }
 [data-theme="classic"] .pill, [data-theme="classic"] .hero .eta b, [data-theme="classic"] a:hover { text-shadow: none; }
@@ -823,4 +832,4 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
 }
 
 /* Scrolled: the bar turns solid enough that cards passing under it don't show through. */
-html .top.scrolled { background: color-mix(in srgb, var(--bg) 90%, transparent); }
+html .top.scrolled::before { background: color-mix(in srgb, var(--bg) 90%, transparent); }
