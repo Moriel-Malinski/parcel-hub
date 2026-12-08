@@ -8,6 +8,7 @@
     <string name="conn_ok">Connected to %1$s</string>
     <string name="conn_unreachable">Connected to %1$s, but the last attempt got no answer. That happens when you are away from home, when Tailscale is off or when the computer is asleep. Waiting messages are sent as soon as ParcelHub answers.</string>
     <string name="conn_refused">ParcelHub at %1$s no longer accepts this app. Press the connect button in ParcelHub\'s Settings again.</string>
+    <string name="conn_nothing_on">No messages are being read yet. Switch on one of the two ways below.</string>
     <string name="conn_test">Test the connection</string>
     <string name="conn_disconnect">Disconnect</string>
     <string name="conn_filter_note">Only messages that look like delivery notices are sent. Every other message stays on this phone.</string>

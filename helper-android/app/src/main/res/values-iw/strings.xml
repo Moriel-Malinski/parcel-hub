@@ -8,6 +8,7 @@
     <string name="conn_ok">מחובר אל %1$s</string>
     <string name="conn_unreachable">מחובר אל %1$s, אבל בניסיון האחרון לא התקבלה תשובה. זה קורה כשאתה מחוץ לבית, כש-Tailscale כבוי או כשהמחשב ישן. הודעות שממתינות יישלחו ברגע ש-ParcelHub יענה.</string>
     <string name="conn_refused">ParcelHub בכתובת %1$s כבר לא מקבל את האפליקציה הזאת. לחץ שוב על כפתור החיבור בהגדרות של ParcelHub.</string>
+    <string name="conn_nothing_on">עדיין לא נקראות הודעות. הפעל למטה אחת משתי הדרכים.</string>
     <string name="conn_test">בדיקת החיבור</string>
     <string name="conn_disconnect">ניתוק</string>
     <string name="conn_filter_note">נשלחות רק הודעות שנראות כמו הודעות על משלוח. כל הודעה אחרת נשארת בטלפון הזה.</string>

@@ -171,6 +171,8 @@ class MainActivity : Activity() {
      */
     private fun handleLink(intent: Intent?) {
         if (intent == null || intent.action != Intent.ACTION_VIEW) return
+        // Reopened from the recent-apps list: Android replays the old link. That is not a new request.
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
         val data = intent.data ?: return
         if (data.scheme != LINK_SCHEME || data.host != LINK_HOST) return
         var url: String? = null
@@ -389,12 +391,16 @@ class MainActivity : Activity() {
         forwardAll.isChecked = prefs.forwardAll
         updatingScreen = false
 
-        connStatus.text = when {
+        var status = when {
             !connected -> getString(R.string.conn_none)
             prefs.lastProblem == Sender.REFUSED -> getString(R.string.conn_refused, host)
             prefs.lastProblem == Sender.UNREACHABLE -> getString(R.string.conn_unreachable, host)
             else -> getString(R.string.conn_ok, host)
         }
+        if (connected && !prefs.smsOn && !prefs.notificationsOn) {
+            status += "\n\n" + getString(R.string.conn_nothing_on)
+        }
+        connStatus.text = status
         val whenConnected = if (connected) View.VISIBLE else View.GONE
         connButtons.visibility = whenConnected
         connNote.visibility = whenConnected

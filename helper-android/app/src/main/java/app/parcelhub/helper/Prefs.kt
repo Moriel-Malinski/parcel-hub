@@ -56,7 +56,7 @@ class Prefs(context: Context) {
         set(value) = sp.edit().putString("last_problem", value).apply()
 
     fun disconnect() {
-        sp.edit().remove("server_url").remove("server_key").remove("last_problem").apply()
+        sp.edit().remove("server_url").remove("server_key").remove("last_problem").remove("forward_all").apply()
     }
 
     /** Should a notification that came from this app be caught? */
