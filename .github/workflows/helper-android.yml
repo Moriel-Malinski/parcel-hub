@@ -1,0 +1,96 @@
+name: helper app (Android)
+
+# Builds the ParcelHub Helper test app and puts the result on the "helper-builds" branch:
+# the install file when the build worked, and the build log either way.
+on:
+  push:
+    branches: [android-helper]
+    paths:
+      - "helper-android/**"
+      - ".github/workflows/helper-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # only used to write the helper-builds branch
+
+concurrency:
+  group: helper-android
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      # Test builds are signed with a throw-away "debug" key. Keeping the same key between builds
+      # lets a newer test build install over the older one without losing its permissions.
+      - name: Keep the same test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: helper-debug-key-v1
+
+      - name: Build
+        working-directory: helper-android
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace assembleDebug 2>&1 | tee "$RUNNER_TEMP/build-log.txt"
+
+      - name: Describe the install file
+        if: success()
+        run: |
+          APK=$(ls helper-android/app/build/outputs/apk/debug/*.apk | head -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          cp "$APK" "$RUNNER_TEMP/ParcelHub-Helper-test.apk"
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "size: $(stat -c %s "$APK") bytes"
+            echo "sha256: $(sha256sum "$APK" | cut -d' ' -f1)"
+            echo
+            echo "== what Android is told about the app"
+            "${BT}aapt2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|application-label:)" || true
+            echo
+            echo "== permissions"
+            "${BT}aapt2" dump permissions "$APK" || true
+            echo
+            echo "== signing key"
+            "${BT}apksigner" verify --print-certs "$APK" | grep -E "SHA-256|DN" || true
+          } > "$RUNNER_TEMP/apk-info.txt"
+          cat "$RUNNER_TEMP/apk-info.txt"
+
+      - name: Put the result on the helper-builds branch
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+          STATUS: ${{ job.status }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cd "$RUNNER_TEMP/out"
+          git init -q -b helper-builds
+          for f in build-log.txt apk-info.txt ParcelHub-Helper-test.apk; do
+            if [ -f "$RUNNER_TEMP/$f" ]; then cp "$RUNNER_TEMP/$f" .; fi
+          done
+          echo "Helper build run $GITHUB_RUN_NUMBER for commit $GITHUB_SHA: $STATUS" > README.txt
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Helper test build ${GITHUB_SHA::7} (run $GITHUB_RUN_NUMBER: $STATUS)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" helper-builds
+
+      - name: Keep the install file with the run too
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ParcelHub-Helper-test
+          path: ${{ runner.temp }}/ParcelHub-Helper-test.apk

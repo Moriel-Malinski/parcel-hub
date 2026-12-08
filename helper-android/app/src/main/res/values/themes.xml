@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_background">#0B1020</color>
+
+    <!-- Plain Android look, light. The dark version is in values-night. -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#0E8FA3</item>
+    </style>
+</resources>

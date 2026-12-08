@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ParcelHub Helper</string>
+    <string name="intro">גרסת בדיקה. היא רק מציגה במסך הזה את מה שהיא קולטת. אין לה הרשאת אינטרנט, ולכן היא לא יכולה לשלוח שום דבר לשום מקום.</string>
+
+    <string name="sms_title">קריאת SMS נכנסים</string>
+    <string name="sms_ready">פועל. מחכה ל-SMS הבא.</string>
+    <string name="sms_blocked">מופעל, אבל אנדרואיד עוד לא אישר.</string>
+    <string name="sms_allow">אישור SMS</string>
+
+    <string name="notif_title">קריאת התראות על הודעות</string>
+    <string name="notif_ready">פועל. מחכה להתראה הבאה.</string>
+    <string name="notif_blocked">מופעל, אבל עדיין אין גישה להתראות.</string>
+    <string name="notif_open">פתיחת הגדרות הגישה להתראות</string>
+    <string name="notif_note">עם ההרשאה הזאת אנדרואיד מראה לאפליקציה כל התראה בטלפון. האפליקציה שומרת רק התראות מהאפליקציות שמסומנות כאן ומתעלמת מכל השאר.</string>
+    <string name="from_messages">אפליקציית ההודעות (SMS)</string>
+    <string name="from_whatsapp">WhatsApp</string>
+    <string name="from_all">כל האפליקציות (לבדיקה בלבד)</string>
+
+    <string name="status_off">כבוי</string>
+
+    <string name="restricted_title">אם אנדרואיד כותב שההגדרה מוגבלת</string>
+    <string name="restricted_text">אנדרואיד חוסם את ההרשאות האלה לאפליקציה שהותקנה מקובץ, עד שמשחררים את החסימה פעם אחת:\n1. לחץ על הכפתור למטה. נפתח דף האפליקציה.\n2. לחץ על שלוש הנקודות בראש הדף.\n3. בחר באפשרות שמתירה הגדרות מוגבלות.\n4. חזור לכאן ונסה שוב.\n\nאם אין שלוש נקודות: נסה לאשר את ההרשאה פעם אחת, תן לאנדרואיד לסרב, ופתח שוב את הדף.</string>
+    <string name="app_info">פתיחת דף האפליקציה</string>
+
+    <string name="captured_title">מה נקלט</string>
+    <string name="captured_empty">עדיין כלום. שלח לעצמך SMS כדי לנסות.</string>
+    <string name="captured_hint">אם במקום ההודעה מופיעה שורה על תוכן רגיש שהוסתר, אנדרואיד הסתיר את הטקסט מהאפליקציה.</string>
+    <string name="clear">ניקוי</string>
+    <string name="copy">העתקת הכול</string>
+    <string name="copied">הועתק</string>
+    <string name="nothing_to_copy">עדיין אין מה להעתיק</string>
+    <string name="cannot_open">הטלפון לא הצליח לפתוח את המסך הזה</string>
+
+    <string name="source_sms">SMS</string>
+    <string name="source_notification">התראה מ-%1$s</string>
+</resources>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ParcelHub Helper</string>
+    <string name="intro">Test version. It only shows on this screen what it catches. It has no internet permission, so it cannot send anything anywhere.</string>
+
+    <string name="sms_title">Read incoming SMS</string>
+    <string name="sms_ready">On. Waiting for the next SMS.</string>
+    <string name="sms_blocked">Switched on, but Android has not allowed it yet.</string>
+    <string name="sms_allow">Allow SMS</string>
+
+    <string name="notif_title">Read message notifications</string>
+    <string name="notif_ready">On. Waiting for the next notification.</string>
+    <string name="notif_blocked">Switched on, but there is no notification access yet.</string>
+    <string name="notif_open">Open notification access</string>
+    <string name="notif_note">With this permission Android shows this app every notification on the phone. The app keeps only notifications from the apps ticked here and ignores all the others.</string>
+    <string name="from_messages">The messages app (SMS)</string>
+    <string name="from_whatsapp">WhatsApp</string>
+    <string name="from_all">Every app (for a test only)</string>
+
+    <string name="status_off">Off</string>
+
+    <string name="restricted_title">If Android says \"Restricted setting\"</string>
+    <string name="restricted_text">Android blocks these permissions for an app installed from a file, until you unblock it once:\n1. Tap the button below. The app\'s page opens.\n2. Tap the three dots at the top of that page.\n3. Choose \"Allow restricted settings\".\n4. Come back here and try again.\n\nIf there are no three dots: try to allow the permission once, let Android refuse, then open the page again.</string>
+    <string name="app_info">Open the app\'s page</string>
+
+    <string name="captured_title">What was caught</string>
+    <string name="captured_empty">Nothing yet. Send yourself an SMS to try.</string>
+    <string name="captured_hint">If a line about hidden sensitive content appears instead of the message, Android hid the text from this app.</string>
+    <string name="clear">Clear</string>
+    <string name="copy">Copy all</string>
+    <string name="copied">Copied</string>
+    <string name="nothing_to_copy">Nothing to copy yet</string>
+    <string name="cannot_open">This phone could not open that screen</string>
+
+    <string name="source_sms">SMS</string>
+    <string name="source_notification">Notification from %1$s</string>
+</resources>
