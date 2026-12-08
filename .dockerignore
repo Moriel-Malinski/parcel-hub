@@ -1,5 +1,6 @@
 # Never bake private data or secrets into the image.
 data/
+backups/
 .env
 .venv/
 venv/

@@ -239,5 +239,12 @@
   "msg_step": "{p} paketine eklendi",
   "msg_added": "Yeni paket: {p}",
   "msg_ignored": "Bir pakete bağlanmadı",
-  "helper_clear": "Listeyi temizle"
+  "helper_clear": "Listeyi temizle",
+  "auto_theme": "Saate göre gündüz ve gece",
+  "auto_theme_hint": "Bu cihazın saatine göre gündüz açık, gece koyu görünüm.",
+  "slot_day": "Gündüz",
+  "slot_night": "Gece",
+  "slot_now": "Şimdi",
+  "starts_at": "Başlangıç",
+  "slot_hint": "Gündüz veya Gece’ye dokun, sonra görünümünü seç."
 }

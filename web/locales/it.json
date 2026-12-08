@@ -239,5 +239,12 @@
   "msg_step": "Aggiunto a {p}",
   "msg_added": "Nuovo pacco: {p}",
   "msg_ignored": "Non collegato a un pacco",
-  "helper_clear": "Svuota l'elenco"
+  "helper_clear": "Svuota l'elenco",
+  "auto_theme": "Giorno e notte, secondo l’ora",
+  "auto_theme_hint": "Un aspetto chiaro di giorno e scuro di notte, secondo l’orologio di questo dispositivo.",
+  "slot_day": "Giorno",
+  "slot_night": "Notte",
+  "slot_now": "Adesso",
+  "starts_at": "Inizia alle",
+  "slot_hint": "Tocca Giorno o Notte, poi scegli il suo aspetto."
 }

@@ -1,4 +1,5 @@
 data/
+backups/
 .env
 .venv/
 venv/

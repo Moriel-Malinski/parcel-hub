@@ -239,5 +239,12 @@
   "msg_step": "{p} に追加しました",
   "msg_added": "新しい荷物：{p}",
   "msg_ignored": "荷物に関連付けられていません",
-  "helper_clear": "リストを消去"
+  "helper_clear": "リストを消去",
+  "auto_theme": "時計に合わせて昼と夜",
+  "auto_theme_hint": "この端末の時計に合わせて、昼は明るい外観、夜は暗い外観になります。",
+  "slot_day": "昼",
+  "slot_night": "夜",
+  "slot_now": "現在",
+  "starts_at": "開始時刻",
+  "slot_hint": "「昼」か「夜」をタップして、その外観を選びます。"
 }

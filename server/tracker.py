@@ -24,6 +24,11 @@ def get_package(pid: int) -> dict | None:
             # for the icon next to the step, and for its name in the reader's language
             e["kind"] = phases.kind_of(e["description"], e["status"])
             e["phase"] = phases.phase_of_kind(e["kind"], e["status"])
+        # The order is at least as old as the first email about it: the confirmation often comes
+        # days before the email that brings the tracking number, which is the one that adds the package.
+        mails = [e["time"] for e in pkg["events"] if e["time"] and (e["description"] or "").startswith("✉")]
+        if mails and (not pkg["order_date"] or min(mails)[:10] < pkg["order_date"]):
+            pkg["order_date"] = min(mails)[:10]
         _name_last_step(pkg)
     return pkg
 
