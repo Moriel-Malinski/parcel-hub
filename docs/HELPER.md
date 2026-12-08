@@ -15,7 +15,7 @@ Android only. An iPhone does not let any app read text messages.
 - It talks to one address only: your ParcelHub. Not to GitHub, not to the developer, not to anyone else.
 - Its key can do one thing: hand a message to ParcelHub. It cannot read your packages, your settings or anything else.
 - It never replies to, deletes or changes a message.
-- Its screen lists every message it caught and what happened to each one.
+- Its screen lists the last 200 messages it caught and what happened to each one. See [how long messages are kept](#how-long-messages-are-kept).
 
 The source code is in [`helper-android/`](../helper-android) and is short enough to read.
 
@@ -70,6 +70,19 @@ The helper uses the same address your phone used to open ParcelHub. If you want 
 While ParcelHub cannot be reached (you are away without Tailscale, or the computer is asleep), messages wait on the phone and are sent later.
 
 *Settings → Messages from the phone* shows the latest messages that arrived and what was done with each.
+
+## How long messages are kept
+
+| Where | What is kept | Until |
+|---|---|---|
+| On the phone, in the helper | The last **200** messages it caught, with what happened to each. That includes messages that were never sent to ParcelHub | A newer message pushes the oldest one out. **Clear** empties the list, and uninstalling the helper deletes it |
+| In ParcelHub, under *Settings → Messages from the phone → Latest messages* | The last **30** messages that arrived: the time, the sender, the first 140 characters, and what was done with it | A newer message pushes the oldest one out. **Clear list** empties it |
+| In ParcelHub, in a package's journey | A message that mentions one of your packages, as a step marked 💬. Up to 300 characters of it | It stays as long as the package does. Deleting the package deletes its steps |
+
+- A message that isn't linked to a package is kept in ParcelHub only in the list of 30.
+- To tell a message that arrives twice from a new one, ParcelHub keeps a fingerprint of each message for 15 minutes. A fingerprint is not the text.
+- ParcelHub doesn't write the text of messages to its log.
+- The copy of your data that is made before each update holds all of the above as it was at that moment.
 
 ## Disconnecting
 

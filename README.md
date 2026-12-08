@@ -20,7 +20,7 @@ ParcelHub puts them together:
 - **Ask your AI assistant**: a built-in plugin (MCP server) lets Claude, Cursor and other assistants answer "when is my AliExpress order coming?" from your ParcelHub. See [docs/AI_AGENTS.md](docs/AI_AGENTS.md).
 - **Paste anything**: paste an SMS or email and it picks out the tracking numbers.
 - **15 languages** (English, Hebrew, Arabic, Russian, Ukrainian, Spanish, French, German, Italian, Portuguese, Turkish, Hindi, Chinese, Japanese, Korean), right-to-left aware.
-- **Delivery text messages from your phone** (Android): the small [ParcelHub Helper](docs/HELPER.md) app passes courier texts to ParcelHub, and they become steps in the package's journey.
+- **Delivery text messages from your phone** (Android): the small [ParcelHub Helper](docs/HELPER.md) app passes courier texts to ParcelHub, and they become steps in the package's journey. Few messages are kept: the last 200 the helper caught stay on the phone, ParcelHub lists the last 30 that arrived, and a message about one of your packages stays as a step in its journey ([how long messages are kept](docs/HELPER.md#how-long-messages-are-kept)).
 - **Five looks to choose from**: Glass + Neon, Neon, Glass, Mission control and Classic. **Day and night by the clock**: a light look by day and a dark one at night, by the clock of each phone or computer, with the looks and the hours yours to choose. Cards with a journey line, swipe to archive or refresh, and motion you can turn off.
 - **Step-by-step Getting started guide** and Help page built into the app.
 - **On your screen**: install it as an app on your computer (own window and icon), a Desktop icon on Windows, and a QR code to open it on your phone. No app store needed.
