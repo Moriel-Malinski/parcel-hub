@@ -54,6 +54,10 @@
     <string name="restricted_text">Android blocks these permissions for an app installed from a file, until you unblock it once:\n1. Tap the button below. The app\'s page opens.\n2. Tap the three dots at the top of that page.\n3. Choose \"Allow restricted settings\".\n4. Come back here and try again.\n\nIf there are no three dots: try to allow the permission once, let Android refuse, then open the page again.</string>
     <string name="app_info">Open the app\'s page</string>
 
+    <string name="battery_title">Keep it awake</string>
+    <string name="battery_text">Android may put an app you rarely open to sleep, and then it stops catching messages. To prevent that: tap the button, choose \"Battery\" and then the option without restrictions.</string>
+    <string name="version">Version %1$s</string>
+
     <string name="captured_title">What was caught</string>
     <string name="captured_empty">Nothing yet. Send yourself an SMS to try.</string>
     <string name="captured_hint">If a line about hidden sensitive content appears instead of the message, Android hid the text from this app.</string>

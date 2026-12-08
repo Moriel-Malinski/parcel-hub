@@ -121,6 +121,8 @@ class MainActivity : Activity() {
         }
 
         findViewById<Button>(R.id.app_info).setOnClickListener { openAppInfo() }
+        findViewById<Button>(R.id.battery_open).setOnClickListener { openAppInfo() }
+        findViewById<TextView>(R.id.version_text).text = getString(R.string.version, versionName())
         findViewById<Button>(R.id.clear).setOnClickListener { CaptureStore.clear(this) }
         findViewById<Button>(R.id.copy).setOnClickListener { copyAll() }
 
@@ -356,6 +358,13 @@ class MainActivity : Activity() {
     private fun openAppInfo() {
         open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
     }
+
+    private fun versionName(): String =
+        try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
 
     private fun open(intent: Intent) {
         try {

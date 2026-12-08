@@ -17,6 +17,22 @@ android {
         versionName = "0.2-test"
     }
 
+    // Test builds made on GitHub are signed with one test key that is kept between builds
+    // (see .github/workflows/helper-android.yml), so a newer build installs over the older one.
+    // The key file is not in the repository. Without it, Android's own debug key is used.
+    val testKey = rootProject.file("test-signing.keystore")
+    if (testKey.exists()) {
+        signingConfigs {
+            getByName("debug") {
+                storeFile = testKey
+                storeType = "pkcs12"
+                storePassword = "android"
+                keyAlias = "helper"
+                keyPassword = "android"
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -33,13 +33,24 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      # Test builds are signed with a throw-away "debug" key. Keeping the same key between builds
-      # lets a newer test build install over the older one without losing its permissions.
+      # Test builds are signed with a test key that is made on the first build and then kept here,
+      # so a newer test build installs over the older one without losing its permissions.
+      # The key is never written to the repository or to the helper-builds branch.
+      # GitHub forgets it after a week without builds; the build after that makes a new key,
+      # and that one build then has to be installed after uninstalling the old app.
       - name: Keep the same test signing key
+        id: signing-key
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: helper-debug-key-v1
+          path: helper-android/test-signing.keystore
+          key: helper-test-key-v2
+
+      - name: Make the test signing key (first build only)
+        if: steps.signing-key.outputs.cache-hit != 'true'
+        run: |
+          keytool -genkeypair -keystore helper-android/test-signing.keystore -storetype PKCS12 \
+            -storepass android -keypass android -alias helper \
+            -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=ParcelHub Helper test build"
 
       - name: Build
         working-directory: helper-android

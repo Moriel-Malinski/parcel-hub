@@ -2,3 +2,7 @@
 build/
 local.properties
 *.apk
+
+# the test signing key is made by the build on GitHub and never belongs in the repository
+*.keystore
+*.jks
