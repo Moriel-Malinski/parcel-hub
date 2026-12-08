@@ -41,7 +41,7 @@ CONTEXT_WORDS = [
 ]
 KEYWORD_RE = re.compile(r"(?:" + "|".join(CONTEXT_WORDS) + r")", re.IGNORECASE)
 # After a keyword, the number may come a few words later:
-# "מספר המעקב של Gaash הינו TMU012349554", "tracking number for your DHL parcel is 1234567890".
+# "מספר המעקב של Gaash הינו TMU123456789", "tracking number for your DHL parcel is 1234567890".
 WINDOW = 90
 TOKEN_RE = re.compile(r"(?<![A-Za-z0-9\-])([A-Za-z0-9][A-Za-z0-9\-]{7,34})(?![A-Za-z0-9\-])")
 # Order numbers, not tracking numbers.

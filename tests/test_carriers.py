@@ -33,7 +33,7 @@ def test_custom_carrier_is_used_before_aggregators(monkeypatch):
     found = carriers.all_carriers(reload=True)
     assert "gaash_test" in found and found["gaash_test"].custom
     assert any("broken.py" in e for e in carriers.load_errors())
-    c, res = carriers.track_direct("TMU012349554")
+    c, res = carriers.track_direct("TMU123456789")
     assert c.id == "gaash_test" and res.status == S.OUT_FOR_DELIVERY and res.carrier == "Gaash (test)"
     assert carriers.track_direct("TMU000000000") == (None, None)
     assert carriers.track_direct("LP00512345678901") == (None, None)

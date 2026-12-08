@@ -7,15 +7,15 @@ from server import db, email_tracking, tracker  # noqa: E402
 from server import statuses as S  # noqa: E402
 from server.detect import find_tracking_numbers  # noqa: E402
 
-CONFIRM = ("אישור הזמנת ה Temu שלך (#PO-097-01277879675511374)",
-           "תודה על ההזמנה. מזהה הזמנה: PO-097-01277879675511374", "2026-12-01T10:00:00+00:00")
-SHIPPED = ("ההזמנה נשלחה ומספר המעקב של Gaash מוכן (מזהה הזמנה: #PO-097-01277879675511374)",
-           "ההזמנה שלך נשלחה ומספר המעקב מוכן. מספר המעקב של Gaash הינו TMU012349554. "
-           "מזהה הזמנה: PO-097-01277879675511374", "2026-12-03T07:51:56+00:00")
-OUT = ("החבילה שלך יצאה למסירה", "שלום, החבילה TMU012349554 יצאה למסירה והשליח בדרך אליך היום.",
+CONFIRM = ("אישור הזמנת ה Temu שלך (#PO-097-12345678901234567)",
+           "תודה על ההזמנה. מזהה הזמנה: PO-097-12345678901234567", "2026-12-01T10:00:00+00:00")
+SHIPPED = ("ההזמנה נשלחה ומספר המעקב של Gaash מוכן (מזהה הזמנה: #PO-097-12345678901234567)",
+           "ההזמנה שלך נשלחה ומספר המעקב מוכן. מספר המעקב של Gaash הינו TMU123456789. "
+           "מזהה הזמנה: PO-097-12345678901234567", "2026-12-03T08:00:00+00:00")
+OUT = ("החבילה שלך יצאה למסירה", "שלום, החבילה TMU123456789 יצאה למסירה והשליח בדרך אליך היום.",
        "2026-12-09T06:30:00+00:00")
 AD = ("פרסומת | משלוח חינם על 3 פריטים", "קופון מבצע", "2026-12-05T08:00:00+00:00")
-FOOD = ("הזמנה חדשה מס' 10763", "תודה על ההזמנה בדייבס בורגרס", "2026-12-06T18:00:00+00:00")
+FOOD = ("הזמנה חדשה מס' 40718", "תודה על ההזמנה במסעדה", "2026-12-06T18:00:00+00:00")
 
 
 def scan(*emails):
@@ -39,19 +39,19 @@ def test_classify():
 
 def test_journey_from_emails_same_scan():
     scan(CONFIRM, SHIPPED, AD, FOOD)
-    p = db.one("SELECT * FROM packages WHERE tracking_number = 'TMU012349554'")
-    assert p["order_ref"] == "PO-097-01277879675511374"
+    p = db.one("SELECT * FROM packages WHERE tracking_number = 'TMU123456789'")
+    assert p["order_ref"] == "PO-097-12345678901234567"
     ev = tracker.get_package(p["id"])["events"]
     assert [e["status"] for e in ev] == [S.IN_TRANSIT, S.PENDING]  # shipped, then the order confirmation
     assert p["status"] == S.IN_TRANSIT
     # the food order and the ad created nothing
-    assert db.one("SELECT COUNT(*) n FROM packages WHERE title LIKE '%10763%' OR title LIKE '%פרסומת%'")["n"] == 0
+    assert db.one("SELECT COUNT(*) n FROM packages WHERE title LIKE '%40718%' OR title LIKE '%פרסומת%'")["n"] == 0
 
 
 def test_later_email_updates_status_and_is_idempotent():
     scan(OUT)
     scan(OUT)  # scanning the same email again adds nothing
-    p = db.one("SELECT * FROM packages WHERE tracking_number = 'TMU012349554'")
+    p = db.one("SELECT * FROM packages WHERE tracking_number = 'TMU123456789'")
     assert p["status"] == S.OUT_FOR_DELIVERY and "יצאה למסירה" in p["last_event"]
     assert len(tracker.get_package(p["id"])["events"]) == 3
 

@@ -5,7 +5,7 @@ the country, out for delivery, ready for pickup, delivered. ParcelHub turns
 each of those emails into a step in the package's journey.
 
 An email is linked to a package when it mentions the package's tracking number
-or its order number (e.g. Temu "PO-097-0127…", AliExpress "Order 8123…").
+or its order number (e.g. Temu "PO-097-1234…", AliExpress "Order 8123…").
 Order-only emails that arrive before the tracking number is known (like the
 order confirmation) are remembered and attached once the package appears.
 """

@@ -68,8 +68,8 @@ def test_tokens_and_search():
 
 
 def test_temu_gaash_email():
-    text = ("ההזמנה שלך נשלחה ומספר המעקב מוכן. מספר המעקב של Gaash הינו TMU012349554. "
-            "מזהה הזמנה: PO-097-01277879675511374")
-    assert find_tracking_numbers(text) == ["TMU012349554"]
+    text = ("ההזמנה שלך נשלחה ומספר המעקב מוכן. מספר המעקב של Gaash הינו TMU123456789. "
+            "מזהה הזמנה: PO-097-12345678901234567")
+    assert find_tracking_numbers(text) == ["TMU123456789"]
     assert find_tracking_numbers("Your DHL tracking number is 1234567890.") == ["1234567890"]
-    assert find_tracking_numbers("הזמנה חדשה מס' 10763") == []
+    assert find_tracking_numbers("הזמנה חדשה מס' 40718") == []

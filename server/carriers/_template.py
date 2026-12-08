@@ -54,7 +54,7 @@ def track(number: str, key: str | None) -> TrackResult | None:
 
     events = [
         TrackEvent(
-            time=e.get("time"),                      # ISO 8601, e.g. 2026-12-03T07:51:56Z
+            time=e.get("time"),                      # ISO 8601, e.g. 2026-12-03T08:00:00Z
             description=e.get("text", "Update"),
             location=e.get("place"),
             status=STATUS_MAP.get(e.get("code")),

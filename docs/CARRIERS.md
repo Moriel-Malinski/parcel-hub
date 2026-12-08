@@ -34,7 +34,7 @@ Help is welcome for: **Israel Post (דואר ישראל)**, **Gaash (Temu, Israe
 3. Write `track(number, key)`: call the API, return a `TrackResult` with `TrackEvent`s, map statuses to ParcelHub's (`server/statuses.py`), and **return `None` when the carrier doesn't know the number** (ParcelHub then falls back to 17TRACK / Ship24).
 4. Test it with a real number:
    ```bash
-   python -m server.carriers TMU012349554
+   python -m server.carriers <your tracking number>
    ```
 5. Restart ParcelHub. The carrier appears in **Settings → Carriers**, with a key field if it needs one.
 
