@@ -1,0 +1,22 @@
+commit: ac935d02a4137a0b06a87d455914abf423946d39
+built: 2026-12-08T13:04:13Z
+size: 869755 bytes
+sha256: 63815d8ab509aa4347487d210d9cba8ff6597c2c332a3abf44b0a9c3519390a8
+
+== what Android is told about the app
+package: name='app.parcelhub.helper' versionCode='2' versionName='0.2-test' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.RECEIVE_SMS'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+application-label:'ParcelHub Helper'
+
+== permissions
+package: app.parcelhub.helper
+uses-permission: name='android.permission.RECEIVE_SMS'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+
+== signing key
+V2 Signer: certificate DN: CN=ParcelHub Helper test build
+V2 Signer: certificate SHA-256 digest: 97724baeba3b44cb3b089608089b1f1c3274fc92d8c7633cdee94a2f16ca8eab
