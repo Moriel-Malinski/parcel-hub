@@ -1,5 +1,5 @@
 // Keeps the app shell available offline. Package data (/api) is never cached.
-const CACHE = "parcelhub-v6";
+const CACHE = "parcelhub-v7";
 const SHELL = ["/", "/style.css", "/app.js", "/i18n.js", "/locales/en.json", "/icon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {

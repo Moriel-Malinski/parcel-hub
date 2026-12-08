@@ -204,5 +204,13 @@
   "updating": "अपडेट हो रहा है… ParcelHub कुछ सेकंड में फिर से शुरू होगा। आपकी सेटिंग्स और पार्सल सुरक्षित रहेंगे।",
   "update_done": "संस्करण {v} में अपडेट हुआ",
   "whats_new": "नया क्या है",
-  "update_off": "एक क्लिक अपडेट यहाँ बंद है। update.ps1 या git pull से अपडेट करें।"
+  "update_off": "एक क्लिक अपडेट यहाँ बंद है। update.ps1 या git pull से अपडेट करें।",
+  "appearance": "रूप",
+  "animations": "एनिमेशन और इफ़ेक्ट",
+  "theme_glassneon": "ग्लास + नियॉन",
+  "theme_neon": "नियॉन",
+  "theme_glass": "ग्लास",
+  "theme_mission": "मिशन कंट्रोल",
+  "theme_classic": "क्लासिक",
+  "undo": "पूर्ववत करें"
 }

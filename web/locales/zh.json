@@ -204,5 +204,13 @@
   "updating": "正在更新… ParcelHub 将在几秒后重启。你的设置和包裹都会保留。",
   "update_done": "已更新到 {v} 版",
   "whats_new": "新功能",
-  "update_off": "此处已关闭一键更新。请用 update.ps1 或 git pull 更新。"
+  "update_off": "此处已关闭一键更新。请用 update.ps1 或 git pull 更新。",
+  "appearance": "外观",
+  "animations": "动画和效果",
+  "theme_glassneon": "玻璃 + 霓虹",
+  "theme_neon": "霓虹",
+  "theme_glass": "玻璃",
+  "theme_mission": "任务控制",
+  "theme_classic": "经典",
+  "undo": "撤销"
 }

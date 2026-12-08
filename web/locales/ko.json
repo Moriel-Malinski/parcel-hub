@@ -204,5 +204,13 @@
   "updating": "업데이트 중… 몇 초 후 ParcelHub가 다시 시작돼요. 설정과 택배는 그대로 유지돼요.",
   "update_done": "{v} 버전으로 업데이트됐어요",
   "whats_new": "새로운 기능",
-  "update_off": "여기서는 원클릭 업데이트가 꺼져 있어요. update.ps1 또는 git pull로 업데이트하세요."
+  "update_off": "여기서는 원클릭 업데이트가 꺼져 있어요. update.ps1 또는 git pull로 업데이트하세요.",
+  "appearance": "모양",
+  "animations": "애니메이션 및 효과",
+  "theme_glassneon": "글래스 + 네온",
+  "theme_neon": "네온",
+  "theme_glass": "글래스",
+  "theme_mission": "미션 컨트롤",
+  "theme_classic": "클래식",
+  "undo": "실행 취소"
 }

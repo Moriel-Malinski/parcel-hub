@@ -204,5 +204,13 @@
   "updating": "מעדכן… ParcelHub יופעל מחדש בעוד כמה שניות. ההגדרות והחבילות שלך נשמרות.",
   "update_done": "עודכן לגרסה {v}",
   "whats_new": "מה חדש",
-  "update_off": "עדכון בלחיצה כבוי כאן. עדכן עם update.ps1 או git pull."
+  "update_off": "עדכון בלחיצה כבוי כאן. עדכן עם update.ps1 או git pull.",
+  "appearance": "מראה",
+  "animations": "אנימציות ואפקטים",
+  "theme_glassneon": "זכוכית + ניאון",
+  "theme_neon": "ניאון",
+  "theme_glass": "זכוכית",
+  "theme_mission": "חדר בקרה",
+  "theme_classic": "קלאסי",
+  "undo": "ביטול"
 }

@@ -204,5 +204,13 @@
   "updating": "Оновлення… ParcelHub перезапуститься за кілька секунд. Налаштування й посилки збережуться.",
   "update_done": "Оновлено до версії {v}",
   "whats_new": "Що нового",
-  "update_off": "Оновлення в один клік тут вимкнено. Оновіть через update.ps1 або git pull."
+  "update_off": "Оновлення в один клік тут вимкнено. Оновіть через update.ps1 або git pull.",
+  "appearance": "Оформлення",
+  "animations": "Анімації та ефекти",
+  "theme_glassneon": "Скло + неон",
+  "theme_neon": "Неон",
+  "theme_glass": "Скло",
+  "theme_mission": "Центр керування",
+  "theme_classic": "Класика",
+  "undo": "Скасувати"
 }

@@ -204,5 +204,13 @@
   "updating": "Güncelleniyor… ParcelHub birkaç saniye içinde yeniden başlayacak. Ayarların ve kargoların korunur.",
   "update_done": "{v} sürümüne güncellendi",
   "whats_new": "Yenilikler",
-  "update_off": "Tek tıkla güncelleme burada kapalı. update.ps1 veya git pull ile güncelle."
+  "update_off": "Tek tıkla güncelleme burada kapalı. update.ps1 veya git pull ile güncelle.",
+  "appearance": "Görünüm",
+  "animations": "Animasyonlar ve efektler",
+  "theme_glassneon": "Cam + Neon",
+  "theme_neon": "Neon",
+  "theme_glass": "Cam",
+  "theme_mission": "Kontrol merkezi",
+  "theme_classic": "Klasik",
+  "undo": "Geri al"
 }

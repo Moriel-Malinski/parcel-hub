@@ -4,7 +4,7 @@
 
   // ---------- helpers ----------
   const $app = document.getElementById("app");
-  const state = { lang: localStorage.getItem("ph_lang") || "en", packages: [], provider: null, lastRefresh: null, q: "",
+  const state = { vtPkg: null, lang: localStorage.getItem("ph_lang") || "en", packages: [], provider: null, lastRefresh: null, q: "",
     installPrompt: null, guideStep: parseInt(localStorage.getItem("ph_guide_step") || "1", 10) };
 
   const T = (key, vars = {}) => {
@@ -59,6 +59,83 @@
     document.documentElement.lang = state.lang;
     document.documentElement.dir = I18N.meta(state.lang).dir;
   }
+  // ---------- looks & motion ----------
+  const THEMES = ["glassneon", "neon", "glass", "mission", "classic"];
+  const THEME_BAR = { glassneon: "#05060d", neon: "#040407", glass: "#eef2ff", mission: "#040a14", classic: "#f6f3ee" };
+  const getTheme = () => { const t = localStorage.getItem("ph_theme"); return THEMES.includes(t) ? t : "glassneon"; };
+  function applyTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute("content", THEME_BAR[t] || "#05060d");
+  }
+  const motionOn = () => localStorage.getItem("ph_motion") !== "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function applyMotion() { document.documentElement.classList.toggle("no-motion", !motionOn()); }
+  applyTheme(getTheme());
+  applyMotion();
+
+  // Run a screen change with an animated transition (View Transitions API when the browser has it).
+  async function transition(update) {
+    if (motionOn() && document.startViewTransition) {
+      const vt = document.startViewTransition(async () => { await update(); });
+      try { await vt.updateCallbackDone; } catch { /* ignore */ }
+      enhance();
+      return;
+    }
+    await update();
+    if (motionOn()) { $app.classList.remove("page-in"); void $app.offsetWidth; $app.classList.add("page-in"); }
+    enhance();
+  }
+
+  // After each screen is drawn: shrinking top bar, scroll reveal (fallback), 3D tilt.
+  let revealObs = null, topObs = null;
+  function enhance() {
+    const top = $app.querySelector(".top");
+    if (top) {
+      top.classList.toggle("scrolled", window.scrollY > 8);
+      topObs?.disconnect();
+      if ("ResizeObserver" in window) {
+        topObs = new ResizeObserver(() => document.documentElement.style.setProperty("--top-h", `${top.offsetHeight}px`));
+        topObs.observe(top, { box: "border-box" });  // the bar shrinks by padding
+      }
+    }
+    if (!CSS.supports("animation-timeline: view()") && "IntersectionObserver" in window) {
+      revealObs?.disconnect();
+      revealObs = new IntersectionObserver((entries) => entries.forEach((e) => {
+        if (e.isIntersecting) { e.target.classList.add("in"); revealObs.unobserve(e.target); }
+      }), { rootMargin: "0px 0px -8% 0px" });
+      $app.querySelectorAll(".card-wrap, .panel").forEach((el) => { el.classList.add("reveal"); revealObs.observe(el); });
+    }
+    if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      $app.querySelectorAll(".card").forEach((c) => {
+        if (c.dataset.tilt) return;
+        c.dataset.tilt = "1";
+        c.addEventListener("pointermove", (e) => {
+          if (e.pointerType !== "mouse" || !motionOn() || c.parentElement.classList.contains("swiping")) return;
+          const r = c.getBoundingClientRect();
+          const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+          c.style.transform = `perspective(900px) rotateX(${(-y * 5).toFixed(2)}deg) rotateY(${(x * 6).toFixed(2)}deg)`;
+        });
+        c.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") c.style.transform = ""; });
+      });
+    }
+  }
+  window.addEventListener("scroll", () => {
+    const top = $app.querySelector(".top");
+    if (top) top.classList.toggle("scrolled", window.scrollY > 8);
+  }, { passive: true });
+  // Light ripple where you press a button.
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest(".btn, .fab, .icon-btn, .sheet-item, .chip, .theme-opt");
+    if (!b || !motionOn()) return;
+    const r = b.getBoundingClientRect();
+    const dot = document.createElement("span");
+    dot.className = "ripple";
+    dot.style.left = `${e.clientX - r.left}px`;
+    dot.style.top = `${e.clientY - r.top}px`;
+    b.appendChild(dot);
+    setTimeout(() => dot.remove(), 650);
+  });
+
   const langSelect = (id) => `<select id="${id}" aria-label="Language">${LANGS.map((l) =>
     `<option value="${l.code}" ${l.code === state.lang ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select>`;
 
@@ -80,12 +157,20 @@
   }
 
   let toastTimer;
-  function toast(msg) {
+  function toast(msg, action) {
     const el = document.getElementById("toast");
     el.textContent = msg;
+    el.classList.toggle("has-action", !!action);
+    if (action) {
+      const b = document.createElement("button");
+      b.className = "toast-action";
+      b.textContent = action.label;
+      b.onclick = () => { el.classList.remove("show"); action.fn(); };
+      el.appendChild(b);
+    }
     el.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    toastTimer = setTimeout(() => el.classList.remove("show"), action ? 5000 : 2600);
   }
 
   function rel(iso) {
@@ -149,25 +234,36 @@
 
   // ---------- router ----------
   function route(hash) {
-    if (location.hash !== hash) location.hash = hash; else render();
+    if (location.hash !== hash) location.hash = hash; else transition(render);
   }
-  window.addEventListener("hashchange", render);
+  window.addEventListener("hashchange", () => transition(render));
+  try { history.scrollRestoration = "manual"; } catch { /* old browser */ }
 
+  // A newly opened screen starts at the top; the two lists come back where you left them.
+  const scrollPos = {};
+  let shownHash = null;
   async function render() {
     applyLang();
     const h = location.hash || "#/";
+    const moved = shownHash !== h;
+    if (moved && shownHash !== null) scrollPos[shownHash] = window.scrollY;
+    shownHash = h;
     try {
-      if (h === "#/login") return renderAuth();
-      if (h.startsWith("#/p/")) return await renderDetail(parseInt(h.slice(4), 10));
-      if (h === "#/guide") return await renderGuide();
-      if (h === "#/help") return renderHelp();
-      if (h === "#/add") return renderAdd();
-      if (h === "#/settings") return await renderSettings();
-      if (h === "#/archive") return await renderList(true);
-      return await renderList(false);
+      await renderScreen(h);
     } catch (e) {
       if (e.message !== "Not logged in") toast(e.message);
     }
+    if (moved && shownHash === h) window.scrollTo(0, h === "#/" || h === "#/archive" ? scrollPos[h] || 0 : 0);
+  }
+  async function renderScreen(h) {
+    if (h === "#/login") return renderAuth();
+    if (h.startsWith("#/p/")) return renderDetail(parseInt(h.slice(4), 10));
+    if (h === "#/guide") return renderGuide();
+    if (h === "#/help") return renderHelp();
+    if (h === "#/add") return renderAdd();
+    if (h === "#/settings") return renderSettings();
+    if (h === "#/archive") return renderList(true);
+    return renderList(false);
   }
 
   // ---------- auth ----------
@@ -227,19 +323,41 @@
     $app.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => (history.length > 1 ? history.back() : route("#/"))));
   }
 
-  function card(p) {
+  // Small animated icon per status.
+  const ST_ICON = (() => {
+    const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    const truck = svg('<path d="M3 6h11v9H3z"/><path d="M14 9h4l3 3v3h-7z"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/>');
+    const wait = svg('<path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9"/>');
+    return {
+      pending: wait, not_found: wait, expired: wait,
+      info_received: svg('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/>'),
+      in_transit: truck, out_for_delivery: truck,
+      customs: svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
+      ready_for_pickup: svg('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
+      delivered: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/>'),
+      exception: svg('<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/>'),
+    };
+  })();
+  const PARCEL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 3 6.5v11L12 22l9-4.5v-11zM12 4.2l6.4 3.2L12 10.6 5.6 7.4z" opacity=".95"/></svg>';
+  const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>';
+
+  function card(p, i = 0) {
     const stuckDays = p.status !== "delivered" && p.last_event_time ? daysSince(p.last_event_time) : null;
     const eta = p.status !== "delivered" ? etaText(p) : "";
     const meta = [p.store && p.store !== displayName(p) ? p.store : null, p.carrier].filter(Boolean).join(" · ");
+    const pct = Math.round(((STEP_OF[p.status] ?? 0) / 5) * 100);
     return `
-      <a class="card s-${esc(p.status)}" href="#/p/${p.id}">
+      <div class="card-wrap" style="--dir:${i % 2 ? -1 : 1}" data-id="${p.id}">
+      <div class="swipe-bg s-${esc(p.status)}"><span class="sw sw-refresh">${ICON.refresh} ${esc(T("refresh"))}</span><span class="sw sw-archive">${esc(p.archived ? T("unarchive") : T("archive"))} 🗄</span></div>
+      <a class="card s-${esc(p.status)}" href="#/p/${p.id}" data-pid="${p.id}" style="${p.id === state.vtPkg ? `view-transition-name:pkg-${p.id}` : ""}">
         <div class="card-head">
+          <span class="st-ico ico-${esc(p.status)}" aria-hidden="true">${ST_ICON[p.status] || ST_ICON.pending}</span>
           <div class="card-title">${esc(displayName(p))}
             ${meta ? `<div class="card-meta">${esc(meta)}</div>` : ""}
-            <div class="card-meta mono">${esc(p.tracking_number)}</div>
           </div>
           ${statusPill(p.status)}
         </div>
+        <div class="card-num mono">${esc(p.tracking_number)}</div>
         ${p.last_event ? `<div class="card-event"><span class="grow">${esc(p.last_event)}${p.last_location ? ` <span class="muted">· ${esc(p.last_location)}</span>` : ""}</span><span class="when">${esc(rel(p.last_event_time))}</span></div>` : ""}
         <div class="card-foot">
           ${p.unseen_change ? `<span class="tag new">${esc(T("new_update"))}</span>` : ""}
@@ -247,8 +365,13 @@
           ${stuckDays !== null && stuckDays >= 7 ? `<span class="tag warn">${esc(T("stuck", { d: stuckDays }))}</span>` : ""}
           ${p.source === "gmail" ? `<span class="tag">Gmail</span>` : ""}
           ${p.last_error ? `<span class="tag warn">${esc(T("error"))}</span>` : ""}
+          <span class="spacer"></span>
+          <button class="peek-btn" data-peek="${p.id}" aria-label="${esc(T("timeline"))}" aria-expanded="false">${CHEVRON}</button>
         </div>
-      </a>`;
+        <div class="track" style="--p:${pct}" aria-hidden="true"><div class="track-line"><i class="track-fill"></i></div><span class="track-dot">${PARCEL}</span></div>
+        <div class="peek" hidden></div>
+      </a>
+      </div>`;
   }
 
   async function renderList(archived) {
@@ -259,6 +382,7 @@
 
     const right = archived ? "" : `
       <button class="icon-btn" id="refreshBtn" aria-label="${esc(T("refresh_all"))}">${ICON.refresh}</button>
+      <a class="icon-btn" href="#/settings" aria-label="${esc(T("settings"))}"><span class="gear-ico" style="view-transition-name:gear;display:grid">${ICON.gear}</span></a>
       <button class="icon-btn" id="menuBtn" aria-label="${esc(T("menu"))}">${ICON.menu}</button>`;
 
     $app.innerHTML = `
@@ -272,6 +396,7 @@
       </div>
       ${!archived ? `<a class="fab" href="#/add">${ICON.plus}<span>${esc(T("add"))}</span></a>` : ""}`;
     wireBack();
+    setTimeout(enhance, 0);
     $app.querySelectorAll("[data-guide]").forEach((a) => (a.onclick = () => { state.guideStep = +a.dataset.guide; }));
     drawList(archived);
 
@@ -324,16 +449,161 @@
         ${archived ? "" : `<a class="btn" href="#/guide">${esc(T("getting_started"))}</a>`}</div>`;
       return;
     }
-    if (archived) { list.innerHTML = items.map(card).join(""); return; }
-    list.innerHTML = GROUPS.map((g) => {
+    let n = 0;
+    if (archived) list.innerHTML = items.map((p) => card(p, n++)).join("");
+    else list.innerHTML = GROUPS.map((g) => {
       const its = items.filter((p) => g.statuses.includes(p.status));
       if (!its.length) return "";
-      return `<div class="group-title">${esc(T("group_" + g.key))} <span class="count">${its.length}</span></div>${its.map(card).join("")}`;
+      return `<div class="group-title"><span>${esc(T("group_" + g.key))}</span> <span class="count">${its.length}</span></div>${its.map((p) => card(p, n++)).join("")}`;
     }).join("");
+    wireCards(list, archived);
+    celebrate(items);
+  }
+
+  // ---------- card interactions: peek, swipe, journey track, celebration ----------
+  const peekCache = {};
+  function wireCards(root, archived) {
+    // Journey track fills when the card comes into view.
+    const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add("go"); io.unobserve(e.target); }
+    }), { threshold: 0.35 }) : null;
+    root.querySelectorAll(".card-wrap").forEach((w) => (io ? io.observe(w) : w.classList.add("go")));
+
+    // Peek: show the last steps inside the card.
+    root.querySelectorAll("[data-peek]").forEach((b) => (b.onclick = async (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const box = b.closest(".card").querySelector(".peek");
+      const open = box.hidden;
+      b.setAttribute("aria-expanded", String(open));
+      b.classList.toggle("open", open);
+      if (!open) { box.classList.remove("open"); setTimeout(() => (box.hidden = true), 250); return; }
+      const id = b.dataset.peek;
+      if (!peekCache[id]) {
+        try { peekCache[id] = (await api(`/api/packages/${id}`)).package.events.slice(0, 4); } catch { peekCache[id] = []; }
+      }
+      const ev = peekCache[id];
+      box.innerHTML = ev.length ? `<ol class="peek-list">${ev.map((x, k) => `
+        <li class="s-${esc(x.status || "pending")}" style="--k:${k}"><span>${esc(x.description)}</span>
+          <small>${esc(fmtDateTime(x.time))}${x.location ? " · " + esc(x.location) : ""}</small></li>`).join("")}</ol>`
+        : `<p class="muted small">${esc(T("no_events"))}</p>`;
+      box.hidden = false;
+      requestAnimationFrame(() => box.classList.add("open"));
+    }));
+
+    // Opening a package: only that card is animated into the package page.
+    root.querySelectorAll(".card").forEach((c) => c.addEventListener("click", (e) => {
+      if (e.defaultPrevented || e.target.closest("[data-peek]")) return;
+      root.querySelectorAll(".card").forEach((x) => (x.style.viewTransitionName = ""));
+      state.vtPkg = +c.dataset.pid;
+      c.style.viewTransitionName = `pkg-${c.dataset.pid}`;
+    }));
+
+    // Swipe (touch): left = archive / move back (with undo), right = refresh.
+    root.querySelectorAll(".card-wrap").forEach((w) => {
+      const c = w.querySelector(".card"), bg = w.querySelector(".swipe-bg");
+      let x0 = 0, y0 = 0, dx = 0, active = false, horiz = null, moved = false;
+      const reset = () => {
+        c.style.transition = ""; c.style.transform = ""; bg.style.opacity = 0;
+        w.classList.remove("swiping");
+      };
+      c.addEventListener("pointerdown", (e) => {
+        if (e.pointerType !== "touch") return;
+        x0 = e.clientX; y0 = e.clientY; dx = 0; active = true; horiz = null; moved = false;
+      });
+      c.addEventListener("pointermove", (e) => {
+        if (!active) return;
+        const mx = e.clientX - x0, my = e.clientY - y0;
+        if (horiz === null && Math.hypot(mx, my) > 10) horiz = Math.abs(mx) > Math.abs(my) * 1.3;
+        if (!horiz) return;
+        moved = true;
+        dx = mx;
+        w.classList.add("swiping");
+        c.style.transition = "none";
+        c.style.transform = `translateX(${dx}px) rotate(${dx / 60}deg)`;
+        bg.style.opacity = Math.min(1, Math.abs(dx) / 90);
+        bg.classList.toggle("left", dx < 0);
+        bg.classList.toggle("armed", Math.abs(dx) > 90);
+      });
+      c.addEventListener("pointerup", async () => {
+        if (!active) return;
+        active = false;
+        if (!moved) return;
+        c.style.transition = "";
+        const id = w.dataset.id;
+        if (dx < -90) {
+          const toArchive = !archived;
+          c.style.transform = "translateX(-120%) rotate(-6deg)";
+          w.classList.add("leaving");
+          try {
+            await api(`/api/packages/${id}`, { method: "PATCH", body: { archived: toArchive } });
+            state.packages = state.packages.filter((p) => String(p.id) !== String(id));
+            let title = w.previousElementSibling;
+            while (title && !title.classList.contains("group-title")) title = title.previousElementSibling;
+            setTimeout(() => {
+              w.remove();
+              const cnt = title?.querySelector(".count");
+              if (cnt) { const n = (parseInt(cnt.textContent, 10) || 1) - 1; if (n <= 0) title.remove(); else cnt.textContent = n; }
+              if (!state.packages.length) drawList(archived);
+            }, 350);
+            toast(toArchive ? T("archived") : T("saved"), { label: T("undo"), fn: async () => {
+              await api(`/api/packages/${id}`, { method: "PATCH", body: { archived: !toArchive } });
+              renderList(archived);
+            } });
+          } catch (err) { toast(err.message); w.classList.remove("leaving"); reset(); }
+        } else if (dx > 90) {
+          reset();
+          w.classList.add("refreshing");
+          try { await api(`/api/packages/${id}/refresh`, { method: "POST" }); } catch (err) { toast(err.message); }
+          renderList(archived);
+        } else {
+          reset();
+        }
+      });
+      // The browser took the gesture over (e.g. it became a scroll): put the card back, do nothing.
+      c.addEventListener("pointercancel", () => { if (active) { active = false; reset(); } });
+      // A swipe must not also open the package.
+      c.addEventListener("click", (e) => { if (moved) { e.preventDefault(); moved = false; } }, true);
+    });
+  }
+
+  // Confetti the first time you see that a package was delivered.
+  function celebrate(items) {
+    if (!motionOn()) return;
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem("ph_celebrated") || "[]"); } catch { /* empty */ }
+    const fresh = items.filter((p) => p.status === "delivered" && p.unseen_change && !seen.includes(p.id));
+    if (!fresh.length) return;
+    localStorage.setItem("ph_celebrated", JSON.stringify([...seen, ...fresh.map((p) => p.id)].slice(-200)));
+    setTimeout(() => {
+      const el = $app.querySelector(`.card-wrap[data-id="${fresh[0].id}"]`);
+      const r = el?.getBoundingClientRect();
+      const visible = r && r.top > 60 && r.bottom < innerHeight;
+      if (visible) burst(r.left + r.width / 2, r.top + r.height / 2);
+      else burst(innerWidth / 2, innerHeight * 0.4);  // card is off-screen: celebrate in the middle
+    }, 700);
+  }
+  function burst(x, y) {
+    const colors = ["#22e6ff", "#a855f7", "#ff3dbb", "#2bffa3", "#ffc73a", "#ffffff"];
+    const box = document.createElement("div");
+    box.className = "confetti";
+    for (let i = 0; i < 70; i++) {
+      const s = document.createElement("span");
+      const a = Math.random() * Math.PI * 2, d = 80 + Math.random() * 220;
+      s.style.left = `${x}px`; s.style.top = `${y}px`;
+      s.style.background = colors[i % colors.length];
+      s.style.setProperty("--x", `${Math.cos(a) * d}px`);
+      s.style.setProperty("--y", `${Math.sin(a) * d - 120 + Math.random() * 260}px`);
+      s.style.setProperty("--r", `${Math.random() * 720 - 360}deg`);
+      s.style.animationDelay = `${Math.random() * 120}ms`;
+      box.appendChild(s);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 1800);
   }
 
   // ---------- detail ----------
   async function renderDetail(id) {
+    state.vtPkg = id;  // so the card grows into this page, and shrinks back on return
     const { package: p } = await api(`/api/packages/${id}`);
     const step = STEP_OF[p.status] ?? 0;
     const eta = p.status !== "delivered" ? etaText(p) : "";
@@ -343,7 +613,7 @@
     $app.innerHTML = `
       <div class="wrap s-${esc(p.status)}">
         ${topBar(T("back"), { back: true })}
-        <section class="panel hero">
+        <section class="panel hero" style="view-transition-name:pkg-${p.id}">
           ${statusPill(p.status)}
           <h1>${esc(displayName(p))}</h1>
           <div class="muted mono">${esc(p.tracking_number)}</div>
@@ -486,13 +756,24 @@
       </div>${locked.has(key) ? `<div class="muted small">${esc(T("env_locked"))}</div>` : ""}`;
 
     $app.innerHTML = `
-      <div class="wrap">
+      <div class="wrap settings-wrap">
+        <div class="big-gear" style="view-transition-name:gear" aria-hidden="true">${ICON.gear}</div>
         ${topBar(T("settings"), { back: true })}
         <div class="version-chip">ParcelHub v${esc(state.version || "?")}</div>
         <section class="panel" id="updatePanel">
           <div class="row"><b class="grow">🔄 ${esc(T("check_updates"))}</b>
             <button class="btn small" id="updCheck">${esc(T("check_updates"))}</button></div>
           <div id="updBody" class="small" style="margin-top:8px"></div>
+        </section>
+
+        <section class="panel">
+          <h3>✨ ${esc(T("appearance"))}</h3>
+          <div class="themes">${THEMES.map((t) => `
+            <button class="theme-opt ${t === getTheme() ? "sel" : ""}" data-theme-pick="${t}">
+              <div class="tp tp-${t}"></div>${esc(T("theme_" + t))}
+            </button>`).join("")}
+          </div>
+          <label class="switch"><input type="checkbox" id="motionToggle" ${localStorage.getItem("ph_motion") !== "off" ? "checked" : ""}> ${esc(T("animations"))}</label>
         </section>
 
         <section class="panel">
@@ -569,6 +850,19 @@
     wireBack();
 
     document.getElementById("provider").value = s.provider || "auto";
+    $app.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => {
+      const t = b.dataset.themePick;
+      localStorage.setItem("ph_theme", t);
+      const swap = () => {
+        applyTheme(t);
+        $app.querySelectorAll(".theme-opt").forEach((o) => o.classList.toggle("sel", o === b));
+      };
+      if (motionOn() && document.startViewTransition) document.startViewTransition(swap); else swap();
+    }));
+    document.getElementById("motionToggle").onchange = (e) => {
+      localStorage.setItem("ph_motion", e.target.checked ? "on" : "off");
+      applyMotion();
+    };
     document.getElementById("setLang").onchange = (e) => {
       setLang(e.target.value);
       api("/api/settings", { method: "PUT", body: { language: e.target.value } }).catch(() => {});
@@ -932,7 +1226,7 @@
       applyLang();
       if (!st.logged_in) return route("#/login");
     } catch (e) { toast(e.message); }
-    render();
+    await transition(render);
     const upd = localStorage.getItem("ph_updated_to");
     if (upd) { localStorage.removeItem("ph_updated_to"); setTimeout(() => toast(T("update_done", { v: upd })), 600); }
     // Refresh the list when the app comes back to the foreground.

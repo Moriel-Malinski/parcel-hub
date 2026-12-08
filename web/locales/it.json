@@ -204,5 +204,13 @@
   "updating": "Aggiornamento… ParcelHub si riavvia tra pochi secondi. Impostazioni e pacchi restano.",
   "update_done": "Aggiornato alla versione {v}",
   "whats_new": "Novità",
-  "update_off": "L'aggiornamento con un clic qui è disattivato. Aggiorna con update.ps1 o git pull."
+  "update_off": "L'aggiornamento con un clic qui è disattivato. Aggiorna con update.ps1 o git pull.",
+  "appearance": "Aspetto",
+  "animations": "Animazioni ed effetti",
+  "theme_glassneon": "Vetro + Neon",
+  "theme_neon": "Neon",
+  "theme_glass": "Vetro",
+  "theme_mission": "Centro di controllo",
+  "theme_classic": "Classico",
+  "undo": "Annulla"
 }

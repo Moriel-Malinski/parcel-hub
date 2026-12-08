@@ -3,6 +3,13 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.7.0 — New look and motion
+- New "glass + neon" design, and four more styles to choose from in Settings → Appearance (Neon, Glass, Mission control, Classic)
+- Package cards show a journey line, a moving status icon and an arrow that opens the last steps
+- Swipe a card left to archive it (with Undo) or right to refresh it; confetti when a package is delivered
+- Motion while you scroll and between screens: a card grows into its page, the gear grows into Settings, and the list comes back where you left it
+- Animations can be turned off in Settings → Appearance; new app icon
+
 ## 0.6.1 — Always-on server with Docker
 - One-line install on a Linux server: Docker, starts on boot, reachable only through Tailscale
 - One-click updates work inside Docker too

@@ -204,5 +204,13 @@
   "updating": "جارٍ التحديث… سيُعاد تشغيل ParcelHub خلال ثوانٍ. تبقى إعداداتك وطرودك محفوظة.",
   "update_done": "تم التحديث إلى الإصدار {v}",
   "whats_new": "ما الجديد",
-  "update_off": "التحديث بنقرة معطّل هنا. حدّث باستخدام update.ps1 أو git pull."
+  "update_off": "التحديث بنقرة معطّل هنا. حدّث باستخدام update.ps1 أو git pull.",
+  "appearance": "المظهر",
+  "animations": "الحركات والتأثيرات",
+  "theme_glassneon": "زجاج + نيون",
+  "theme_neon": "نيون",
+  "theme_glass": "زجاج",
+  "theme_mission": "غرفة التحكم",
+  "theme_classic": "كلاسيكي",
+  "undo": "تراجع"
 }

@@ -204,5 +204,13 @@
   "updating": "Mise à jour… ParcelHub redémarre dans quelques secondes. Vos réglages et colis sont conservés.",
   "update_done": "Mis à jour vers la version {v}",
   "whats_new": "Nouveautés",
-  "update_off": "La mise à jour en un clic est désactivée ici. Mettez à jour avec update.ps1 ou git pull."
+  "update_off": "La mise à jour en un clic est désactivée ici. Mettez à jour avec update.ps1 ou git pull.",
+  "appearance": "Apparence",
+  "animations": "Animations et effets",
+  "theme_glassneon": "Verre + Néon",
+  "theme_neon": "Néon",
+  "theme_glass": "Verre",
+  "theme_mission": "Centre de contrôle",
+  "theme_classic": "Classique",
+  "undo": "Annuler"
 }

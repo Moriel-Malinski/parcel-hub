@@ -204,5 +204,13 @@
   "updating": "Updating… ParcelHub will restart in a few seconds. Your settings and packages are kept.",
   "update_done": "Updated to version {v}",
   "whats_new": "What's new",
-  "update_off": "One-click update is off here. Update with update.ps1 or git pull."
+  "update_off": "One-click update is off here. Update with update.ps1 or git pull.",
+  "appearance": "Appearance",
+  "animations": "Animations and effects",
+  "theme_glassneon": "Glass + Neon",
+  "theme_neon": "Neon",
+  "theme_glass": "Glass",
+  "theme_mission": "Mission control",
+  "theme_classic": "Classic",
+  "undo": "Undo"
 }

@@ -204,5 +204,13 @@
   "updating": "更新中… ParcelHub は数秒後に再起動します。設定と荷物はそのまま残ります。",
   "update_done": "バージョン {v} に更新しました",
   "whats_new": "新機能",
-  "update_off": "ここではワンクリック更新がオフです。update.ps1 か git pull で更新してください。"
+  "update_off": "ここではワンクリック更新がオフです。update.ps1 か git pull で更新してください。",
+  "appearance": "外観",
+  "animations": "アニメーションと効果",
+  "theme_glassneon": "ガラス + ネオン",
+  "theme_neon": "ネオン",
+  "theme_glass": "ガラス",
+  "theme_mission": "ミッションコントロール",
+  "theme_classic": "クラシック",
+  "undo": "元に戻す"
 }
