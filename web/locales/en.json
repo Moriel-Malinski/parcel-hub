@@ -239,5 +239,12 @@
   "msg_step": "Added to {p}",
   "msg_added": "New package: {p}",
   "msg_ignored": "Not linked to a package",
-  "helper_clear": "Clear list"
+  "helper_clear": "Clear list",
+  "auto_theme": "Day and night, by the clock",
+  "auto_theme_hint": "A light look by day and a dark one at night, by this device's clock.",
+  "slot_day": "Day",
+  "slot_night": "Night",
+  "slot_now": "Now",
+  "starts_at": "Starts at",
+  "slot_hint": "Tap Day or Night, then choose its look."
 }

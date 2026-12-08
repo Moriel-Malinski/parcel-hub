@@ -25,15 +25,19 @@ Run it again any time: it updates and keeps your data.
 To keep your password, keys, Gmail connection and packages from the computer:
 
 1. Stop ParcelHub on the computer (close its window).
-2. From the computer (PowerShell):
-   ```powershell
-   scp -r $HOME\parcel-hub\data\* root@your-server:/opt/parcelhub/data/
-   ```
-3. On the server:
+2. On the server, stop ParcelHub too and put its empty data folder aside. Files copied into a folder that a running ParcelHub is writing to can damage the database:
    ```bash
-   rm -f /opt/parcelhub/data/setup-code.txt
-   cd /opt/parcelhub && docker compose restart
+   cd /opt/parcelhub && docker compose stop && mv data data.fresh
    ```
+3. From the computer (PowerShell), copy the whole folder:
+   ```powershell
+   scp -r $HOME\parcel-hub\data root@your-server:/opt/parcelhub/
+   ```
+4. On the server:
+   ```bash
+   cd /opt/parcelhub && rm -f data/setup-code.txt && docker compose start
+   ```
+5. Open the app. When it shows your packages, delete the folder you put aside: `rm -r /opt/parcelhub/data.fresh`
 
 Private carriers: copy `custom_carriers\*` to `/opt/parcelhub/custom_carriers/` the same way.
 
@@ -43,6 +47,7 @@ Private carriers: copy `custom_carriers\*` to `/opt/parcelhub/custom_carriers/` 
 - Updates: **Settings → Update now** in the app, or run the install script again.
 - Logs: `cd /opt/parcelhub && docker compose logs -f`
 - Updates from the app work in Docker too, because the code folder is mounted into the container.
+- Before every update ParcelHub copies `data/` to `/opt/parcelhub/backups/`. The copies hold your keys, like `data/` itself: keep that folder private, and delete old copies when you no longer need them.
 - AI assistants: set `PARCELHUB_URL` to the server's `https://…ts.net` address.
 
 ## Turning off the copy on your computer

@@ -48,6 +48,20 @@ def test_journey_from_emails_same_scan():
     assert db.one("SELECT COUNT(*) n FROM packages WHERE title LIKE '%40718%' OR title LIKE '%פרסומת%'")["n"] == 0
 
 
+def test_days_are_counted_from_the_first_email_about_the_order():
+    # The "shipped" email of 3 December added the package; the order was confirmed on the 1st.
+    pid = db.one("SELECT id FROM packages WHERE tracking_number = 'TMU123456789'")["id"]
+
+    def order_date(stored):
+        with db.tx() as c:
+            c.execute("UPDATE packages SET order_date = ? WHERE id = ?", (stored, pid))
+        return tracker.get_package(pid)["order_date"]
+
+    assert order_date("2026-12-03") == "2026-12-01"
+    assert order_date("2026-11-28") == "2026-11-28"   # an earlier date that is already known stays
+    assert order_date(None) == "2026-12-01"
+
+
 def test_later_email_updates_status_and_is_idempotent():
     scan(OUT)
     scan(OUT)  # scanning the same email again adds nothing

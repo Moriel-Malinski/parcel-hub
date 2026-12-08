@@ -3,10 +3,12 @@
 - Check: reads the version on GitHub (server/__init__.py on the main branch)
   and the matching notes from CHANGELOG.md. Done every 12 hours and on demand.
 - Update: backs up data/, downloads the new code, replaces only code files
-  (never data/, .env, .venv/, custom_carriers/), installs requirements and
-  restarts ParcelHub.
+  (never data/, .env, .venv/, custom_carriers/, backups/), installs requirements
+  and restarts ParcelHub.
 
 Set PARCELHUB_SELF_UPDATE=0 to turn one-click updates off.
+The copies of data/ go to ~/parcel-hub-backups, or to backups/ beside the code in
+Docker; PARCELHUB_BACKUPS names another folder.
 """
 import io
 import logging
@@ -31,7 +33,7 @@ log = logging.getLogger("parcelhub")
 REPO = os.environ.get("PARCELHUB_UPDATE_REPO", "Moriel-Malinski/parcel-hub")
 BRANCH = os.environ.get("PARCELHUB_UPDATE_BRANCH", "main")
 APP_DIR = Path(__file__).resolve().parent.parent
-KEEP = {"data", ".env", ".venv", "venv", ".git", "custom_carriers"}
+KEEP = {"data", ".env", ".venv", "venv", ".git", "custom_carriers", "backups"}
 CHECK_EVERY_HOURS = 12
 
 _state = {"running": False, "error": None, "stage": None}
@@ -98,11 +100,23 @@ def status() -> dict:
             "allowed": self_update_allowed(), "current": __version__}
 
 
+def backup_root() -> Path:
+    """The folder that holds the copies of data/ made before each update."""
+    custom = os.environ.get("PARCELHUB_BACKUPS")
+    if custom:
+        return Path(custom)
+    if Path("/.dockerenv").exists():
+        # A container's home folder is thrown away with the container. The code folder is the one
+        # mounted from the host (see self_update_allowed), so the copies are kept beside the code.
+        return APP_DIR / "backups"
+    return Path.home() / "parcel-hub-backups"
+
+
 def _backup_data() -> Path | None:
     data = Path(db.DATA_DIR)
     if not data.exists():
         return None
-    dest = Path.home() / "parcel-hub-backups" / f"data-{datetime.now():%Y-%m-%d_%H-%M-%S}"
+    dest = backup_root() / f"data-{datetime.now():%Y-%m-%d_%H-%M-%S}"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(data, dest, ignore=shutil.ignore_patterns("*.db-wal", "*.db-shm"))
     # The live database is copied safely through SQLite itself.

@@ -239,5 +239,12 @@
   "msg_step": "{p}에 추가됨",
   "msg_added": "새 소포: {p}",
   "msg_ignored": "소포에 연결되지 않음",
-  "helper_clear": "목록 지우기"
+  "helper_clear": "목록 지우기",
+  "auto_theme": "시계에 맞춘 낮과 밤",
+  "auto_theme_hint": "이 기기의 시계에 맞춰 낮에는 밝은 모양, 밤에는 어두운 모양으로 바뀝니다.",
+  "slot_day": "낮",
+  "slot_night": "밤",
+  "slot_now": "지금",
+  "starts_at": "시작 시각",
+  "slot_hint": "낮 또는 밤을 누른 다음 모양을 고르세요."
 }

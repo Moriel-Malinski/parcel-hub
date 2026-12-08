@@ -239,5 +239,12 @@
   "msg_step": "Ajouté à {p}",
   "msg_added": "Nouveau colis : {p}",
   "msg_ignored": "Non relié à un colis",
-  "helper_clear": "Vider la liste"
+  "helper_clear": "Vider la liste",
+  "auto_theme": "Jour et nuit, selon l’heure",
+  "auto_theme_hint": "Une apparence claire le jour et sombre la nuit, selon l’horloge de cet appareil.",
+  "slot_day": "Jour",
+  "slot_night": "Nuit",
+  "slot_now": "Maintenant",
+  "starts_at": "Commence à",
+  "slot_hint": "Touchez Jour ou Nuit, puis choisissez son apparence."
 }

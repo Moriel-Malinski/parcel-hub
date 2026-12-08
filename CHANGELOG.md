@@ -3,6 +3,15 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.10.0 — Day and night, by your own clock
+- New: a light look by day and a dark one at night. Each phone or computer goes by its own clock, so it is right wherever you are. Day starts at 07:00 and night at 19:00, until you change the hours
+- Choose the look for each half of the day in Settings → Appearance: tap Day or Night, then a look. The half you tap is shown on the screen while you choose
+- A look you chose before stays, for the half of the day it suits: a light one for the day, a dark one for the night. To keep one look all the time, switch "Day and night, by the clock" off
+- Fixed: in the two light looks (Glass and Classic) the stops along a package's journey line did not show. Neither did the part of the line still ahead, or the steps not reached yet on a package's page
+- Fixed: the circle that marks the current step on a package's page slid below the line each time it pulsed. It now stays on the line
+- "Days since order" is counted from the first email about the order (usually the confirmation), not from the later email that brought the tracking number
+- On a server (Docker): the copy of your data that is made before every update is now kept in a `backups` folder beside ParcelHub. It used to be made inside the container, where it was lost when the container was rebuilt
+
 ## 0.9.1 — The top bar reaches the edges of the screen
 - The dark tint behind the top row now spans the whole width of the screen. On a phone where the app is drawn under the status bar, it used to show as a box with lighter strips at its sides
 

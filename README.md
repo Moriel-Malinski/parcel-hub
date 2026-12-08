@@ -21,7 +21,7 @@ ParcelHub puts them together:
 - **Paste anything**: paste an SMS or email and it picks out the tracking numbers.
 - **15 languages** (English, Hebrew, Arabic, Russian, Ukrainian, Spanish, French, German, Italian, Portuguese, Turkish, Hindi, Chinese, Japanese, Korean), right-to-left aware.
 - **Delivery text messages from your phone** (Android): the small [ParcelHub Helper](docs/HELPER.md) app passes courier texts to ParcelHub, and they become steps in the package's journey.
-- **Five looks to choose from**: Glass + Neon, Neon, Glass, Mission control and Classic. Cards with a journey line, swipe to archive or refresh, and motion you can turn off.
+- **Five looks to choose from**: Glass + Neon, Neon, Glass, Mission control and Classic. **Day and night by the clock**: a light look by day and a dark one at night, by the clock of each phone or computer, with the looks and the hours yours to choose. Cards with a journey line, swipe to archive or refresh, and motion you can turn off.
 - **Step-by-step Getting started guide** and Help page built into the app.
 - **On your screen**: install it as an app on your computer (own window and icon), a Desktop icon on Windows, and a QR code to open it on your phone. No app store needed.
 - **Private by design**: your data stays in one SQLite file on your computer. No account, no cloud, no tracking.

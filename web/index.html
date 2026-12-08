@@ -14,12 +14,34 @@
   <link rel="shortcut icon" href="/icon.ico">
   <link rel="apple-touch-icon" href="/icon-192.png">
   <script>
-    // Apply the saved look before anything is drawn (no flash).
-    try {
-      var t = localStorage.getItem("ph_theme") || "glassneon";
-      document.documentElement.setAttribute("data-theme", t);
-      if (localStorage.getItem("ph_motion") === "off") document.documentElement.classList.add("no-motion");
-    } catch (e) { document.documentElement.setAttribute("data-theme", "glassneon"); }
+    // Set the look before anything is drawn (no flash): the day or the night look by this device's
+    // clock, or the one fixed look. The same rules are in app.js (look()): keep the two alike.
+    (function () {
+      var root = document.documentElement, theme = "glassneon";
+      try {
+        var store = localStorage, ALL = ["glassneon", "neon", "glass", "mission", "classic"], LIGHT = ["glass", "classic"];
+        var saved = store.getItem("ph_theme"), known = ALL.indexOf(saved) >= 0;
+        var slotTheme = function (key, light, fallback) {
+          var t = store.getItem(key);
+          if (ALL.indexOf(t) >= 0) return t;
+          return known && (LIGHT.indexOf(saved) >= 0) === light ? saved : fallback;
+        };
+        var minutesOf = function (key, fallback) {
+          var v = store.getItem(key) || "";
+          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) v = fallback;
+          return +v.slice(0, 2) * 60 + +v.slice(3);
+        };
+        if (store.getItem("ph_auto") === "off") theme = known ? saved : "glassneon";
+        else {
+          var a = minutesOf("ph_day_from", "07:00"), b = minutesOf("ph_night_from", "19:00");
+          var now = new Date(), m = now.getHours() * 60 + now.getMinutes();
+          var day = a <= b ? m >= a && m < b : !(m >= b && m < a);
+          theme = day ? slotTheme("ph_theme_day", true, "glass") : slotTheme("ph_theme_night", false, "glassneon");
+        }
+        if (store.getItem("ph_motion") === "off") root.classList.add("no-motion");
+      } catch (e) { /* no storage: the default look */ }
+      root.setAttribute("data-theme", theme);
+    })();
   </script>
   <link rel="stylesheet" href="/style.css">
 </head>

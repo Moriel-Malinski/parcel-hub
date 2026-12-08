@@ -11,7 +11,7 @@ python -m pytest -q
 python -m server.carriers <tracking number>   # test direct carriers
 ```
 
-Updating a user's install: `update.ps1` (Windows) replaces code only; `data/`, `.env`, `.venv/` and `custom_carriers/` are never touched.
+Updating a user's install: `update.ps1` (Windows) replaces code only; `data/`, `.env`, `.venv/` and `custom_carriers/` are never touched. The in-app update (`server/updater.py`) also never touches `backups/`, where it keeps its copies of `data/` in Docker.
 
 ## Rules
 

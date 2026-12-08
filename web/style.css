@@ -11,6 +11,8 @@
   --text: #eaf2ff;
   --muted: #8d97b5;
   --line: rgba(255, 255, 255, 0.09);
+  --track: rgba(255, 255, 255, 0.08);     /* the part of a journey still ahead */
+  --station: rgba(255, 255, 255, 0.4);    /* the stops along it */
 
   --neon: #22e6ff;          /* cyan */
   --neon-2: #a855f7;        /* violet */
@@ -286,11 +288,12 @@ input:focus, select:focus, textarea:focus, .search:focus {
 
 .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin: 20px 0 6px; }
 .step { text-align: center; font-size: .66rem; color: var(--muted); letter-spacing: .02em; }
-.step .bar { height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); margin-bottom: 7px; position: relative; }
+.step .bar { height: 5px; border-radius: 99px; background: var(--track); margin-bottom: 7px; position: relative; }
 .step.done .bar { background: var(--c, var(--accent)); box-shadow: 0 0 10px var(--c, var(--accent)); }
 .step.now { color: var(--text); font-weight: 700; }
 .step.now .bar::after {
-  content: ""; position: absolute; inset-inline-end: -3px; top: 50%; width: 11px; height: 11px; border-radius: 50%; transform: translateY(-50%);
+  /* Centred on the 5px bar by its position, not by a transform: the pulse animates transform, and would move it off the line. */
+  content: ""; position: absolute; inset-inline-end: -3px; top: -3px; width: 11px; height: 11px; border-radius: 50%;
   background: #fff; box-shadow: 0 0 0 3px var(--c, var(--accent)), 0 0 16px var(--c, var(--accent));
   animation: pulse 1.8s ease-in-out infinite;
 }
@@ -310,7 +313,7 @@ input:focus, select:focus, textarea:focus, .search:focus {
 .timeline .t-ico svg { width: 16px; height: 16px; }
 .timeline li::after {
   content: ""; position: absolute; inset-inline-start: 14px; top: 33px; bottom: 1px; width: 2px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 60%, transparent), rgba(255, 255, 255, 0.06));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 60%, transparent), var(--track));
 }
 .timeline li:last-child::after { display: none; }
 .timeline li:first-child { font-weight: 650; }
@@ -510,6 +513,32 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
   text-align: start; font-size: .82rem; font-weight: 650; display: flex; flex-direction: column; gap: 8px;
 }
 .theme-opt.sel { border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon), 0 0 18px color-mix(in srgb, var(--neon) 35%, transparent); }
+.theme-name { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.slot-marks { font-size: .8rem; letter-spacing: 2px; }
+/* Day and night: the two halves of the day, each with the hour it starts. The picked one is on the screen. */
+.look-hint { margin: -6px 0 12px; }
+.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.slot {
+  border: 1px solid var(--glass-border); border-radius: 16px; padding: 5px; display: flex; flex-direction: column; gap: 2px;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.slot.sel { border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon), 0 0 18px color-mix(in srgb, var(--neon) 35%, transparent); }
+.slot-pick {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 9px; border: 0; border-radius: 11px;
+  background: transparent; color: var(--text); font: inherit; font-weight: 700; text-align: start; cursor: pointer;
+}
+.slot-pick:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
+.slot-now {
+  display: none; margin-inline-start: auto; padding: 2px 8px; border-radius: 99px; font-size: .68rem; font-weight: 700;
+  color: var(--neon); background: color-mix(in srgb, var(--neon) 14%, transparent);
+}
+.slot.now .slot-now { display: inline-block; }
+.slot-time { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 9px 6px; font-size: .8rem; color: var(--muted); }
+.slot-time input {
+  width: auto; min-width: 0; padding: 5px 8px; border-radius: 10px; border: 1px solid var(--glass-border);
+  background: var(--glass-strong); color: var(--text); font: inherit; font-variant-numeric: tabular-nums;
+}
+.slot-time input:focus { outline: none; border-color: var(--neon); }
 .tp { height: 64px; border-radius: 10px; position: relative; overflow: hidden; }
 .tp::before, .tp::after { content: ""; position: absolute; left: 10px; right: 10px; border-radius: 6px; }
 .tp::before { top: 12px; height: 16px; }
@@ -562,6 +591,7 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
   --glass: rgba(255, 255, 255, 0.55); --glass-strong: rgba(255, 255, 255, 0.75);
   --glass-border: rgba(255, 255, 255, 0.85); --glass-hi: rgba(124, 58, 237, 0.35);
   --text: #0f1430; --muted: #5b6488; --line: rgba(15, 20, 48, 0.09);
+  --track: rgba(15, 20, 48, 0.1); --station: rgba(15, 20, 48, 0.42);
   --neon: #0891b2; --neon-2: #7c3aed; --accent-ink: #ffffff;
   --grad: linear-gradient(135deg, #06b6d4 0%, #8b5cf6 100%);
   --shadow: 0 8px 28px rgba(80, 90, 160, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
@@ -627,6 +657,7 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
   --bg: #f6f3ee; --bg-2: #f6f3ee;
   --glass: #ffffff; --glass-strong: #efeae2; --glass-border: #e7e1d7; --glass-hi: #d8cfc1;
   --text: #1d1f23; --muted: #6b6f76; --line: #e2ddd4;
+  --track: rgba(29, 31, 35, 0.1); --station: rgba(29, 31, 35, 0.4);
   --neon: #c0783c; --neon-2: #c0783c; --accent-ink: #ffffff; --grad: linear-gradient(#c0783c, #c0783c);
   --radius: 16px; --blur: none;
   --shadow: 0 1px 2px rgba(30, 25, 15, 0.06), 0 4px 16px rgba(30, 25, 15, 0.05);
@@ -699,7 +730,7 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
 
 /* journey track with a travelling parcel */
 .track { position: relative; height: 22px; margin: 12px 6px 2px; z-index: 1; }
-.track-line { position: absolute; inset-inline: 0; top: 10px; height: 3px; border-radius: 9px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.track-line { position: absolute; inset-inline: 0; top: 10px; height: 3px; border-radius: 9px; background: var(--track); overflow: hidden; }
 .track-fill {
   position: absolute; inset-block: 0; inset-inline-start: 0; width: 0; border-radius: 9px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, transparent), var(--c));
@@ -719,7 +750,8 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
 @keyframes bob { 50% { translate: 0 -2px; } }
 .track::before { /* a station for each step: ordered, shipped, on the way, customs, nearby, delivered */
   content: ""; position: absolute; inset-inline: 0; top: 8.5px; height: 6px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 1.6px, transparent 2.2px), radial-gradient(circle, rgba(255, 255, 255, 0.4) 1.6px, transparent 2.2px), radial-gradient(circle, rgba(255, 255, 255, 0.4) 1.6px, transparent 2.2px), radial-gradient(circle, rgba(255, 255, 255, 0.4) 1.6px, transparent 2.2px), radial-gradient(circle, rgba(255, 255, 255, 0.4) 1.6px, transparent 2.2px), radial-gradient(circle, rgba(255, 255, 255, 0.4) 1.6px, transparent 2.2px);
+  --stop: radial-gradient(circle, var(--station) 1.6px, transparent 2.2px);
+  background: var(--stop), var(--stop), var(--stop), var(--stop), var(--stop), var(--stop);
   background-size: 6px 6px; background-repeat: no-repeat;
   background-position: 0% 50%, 20% 50%, 40% 50%, 60% 50%, 80% 50%, 100% 50%;
 }

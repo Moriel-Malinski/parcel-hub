@@ -239,5 +239,12 @@
   "msg_step": "Zu {p} hinzugefügt",
   "msg_added": "Neues Paket: {p}",
   "msg_ignored": "Keinem Paket zugeordnet",
-  "helper_clear": "Liste leeren"
+  "helper_clear": "Liste leeren",
+  "auto_theme": "Tag und Nacht nach der Uhr",
+  "auto_theme_hint": "Tagsüber ein helles, nachts ein dunkles Aussehen – nach der Uhr dieses Geräts.",
+  "slot_day": "Tag",
+  "slot_night": "Nacht",
+  "slot_now": "Jetzt",
+  "starts_at": "Beginnt um",
+  "slot_hint": "Tippe auf Tag oder Nacht und wähle dann das Aussehen."
 }

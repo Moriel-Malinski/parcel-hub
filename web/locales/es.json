@@ -239,5 +239,12 @@
   "msg_step": "Añadido a {p}",
   "msg_added": "Paquete nuevo: {p}",
   "msg_ignored": "Sin vincular a un paquete",
-  "helper_clear": "Vaciar la lista"
+  "helper_clear": "Vaciar la lista",
+  "auto_theme": "Día y noche, según la hora",
+  "auto_theme_hint": "Una apariencia clara de día y oscura de noche, según el reloj de este dispositivo.",
+  "slot_day": "Día",
+  "slot_night": "Noche",
+  "slot_now": "Ahora",
+  "starts_at": "Empieza a las",
+  "slot_hint": "Toca Día o Noche y luego elige su apariencia."
 }

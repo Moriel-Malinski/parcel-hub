@@ -62,6 +62,7 @@
   // ---------- looks & motion ----------
   const THEMES = ["glassneon", "neon", "glass", "mission", "classic"];
   const THEME_BAR = { glassneon: "#05060d", neon: "#040407", glass: "#eef2ff", mission: "#040a14", classic: "#f6f3ee" };
+  const LIGHT = ["glass", "classic"];
   const getTheme = () => { const t = localStorage.getItem("ph_theme"); return THEMES.includes(t) ? t : "glassneon"; };
   function applyTheme(t) {
     document.documentElement.setAttribute("data-theme", t);
@@ -70,8 +71,44 @@
   }
   const motionOn = () => localStorage.getItem("ph_motion") !== "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   function applyMotion() { document.documentElement.classList.toggle("no-motion", !motionOn()); }
-  applyTheme(getTheme());
+
+  // Day and night: a light look by day and a dark one at night, by the clock of the device the app
+  // is open on. Every device keeps its own choice. index.html has the same rules, to set the look
+  // before the first paint: keep the two alike (tests/test_looks.py compares what it can).
+  const clockOf = (key, fallback) => { const v = localStorage.getItem(key) || ""; return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : fallback; };
+  const minutesOf = (hhmm) => +hhmm.slice(0, 2) * 60 + +hhmm.slice(3);
+  function look(now = new Date()) {
+    const saved = localStorage.getItem("ph_theme");
+    // A look chosen before day and night existed stays, for the half of the day it suits.
+    const slotTheme = (key, light, fallback) => {
+      const t = localStorage.getItem(key);
+      if (THEMES.includes(t)) return t;
+      return THEMES.includes(saved) && LIGHT.includes(saved) === light ? saved : fallback;
+    };
+    const day = slotTheme("ph_theme_day", true, "glass"), night = slotTheme("ph_theme_night", false, "glassneon");
+    const dayFrom = clockOf("ph_day_from", "07:00"), nightFrom = clockOf("ph_night_from", "19:00");
+    const a = minutesOf(dayFrom), b = minutesOf(nightFrom), m = now.getHours() * 60 + now.getMinutes();
+    const slot = (a <= b ? m >= a && m < b : !(m >= b && m < a)) ? "day" : "night";
+    const auto = localStorage.getItem("ph_auto") !== "off";
+    return { auto, slot, day, night, dayFrom, nightFrom, theme: auto ? (slot === "day" ? day : night) : getTheme() };
+  }
+  let peekSlot = null;       // in Settings: the half of the day whose look is on the screen and being chosen
+  let onLookTick = null;     // Settings asks to hear when the clock is checked
+  const shownTheme = () => { const L = look(); return L.auto && peekSlot ? L[peekSlot] : L.theme; };
+  function syncTheme(animate = false) {
+    const t = shownTheme();
+    if (document.documentElement.getAttribute("data-theme") !== t) {
+      if (animate && motionOn() && document.startViewTransition) document.startViewTransition(() => applyTheme(t));
+      else applyTheme(t);
+    }
+    if (onLookTick) onLookTick();
+  }
+  applyTheme(shownTheme());
   applyMotion();
+  // Morning or evening arrives while the app is open, or the app comes back after hours in the background.
+  setInterval(() => syncTheme(true), 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) syncTheme(); });
+  window.addEventListener("pageshow", () => syncTheme());
 
   // Run a screen change with an animated transition (View Transitions API when the browser has it).
   async function transition(update) {
@@ -307,6 +344,11 @@
       if (r && r.width) gearFrom = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     }
     shownHash = h;
+    // Leaving Settings ends the preview of the other half of the day. This runs inside the screen
+    // change's animation, so the look changes together with the screen.
+    onLookTick = null;
+    if (h !== "#/settings") peekSlot = null;
+    syncTheme();
     try {
       await renderScreen(h);
     } catch (e) {
@@ -849,11 +891,7 @@
 
         <section class="panel">
           <h3>✨ ${esc(T("appearance"))}</h3>
-          <div class="themes">${THEMES.map((t) => `
-            <button class="theme-opt ${t === getTheme() ? "sel" : ""}" data-theme-pick="${t}">
-              <div class="tp tp-${t}"></div>${esc(T("theme_" + t))}
-            </button>`).join("")}
-          </div>
+          <div id="looks"></div>
           <label class="switch"><input type="checkbox" id="motionToggle" ${localStorage.getItem("ph_motion") !== "off" ? "checked" : ""}> ${esc(T("animations"))}</label>
         </section>
 
@@ -952,17 +990,69 @@
     }
 
     document.getElementById("provider").value = s.provider || "auto";
-    $app.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => {
-      const t = b.dataset.themePick;
-      localStorage.setItem("ph_theme", t);
+    // Looks. With day and night on, the day has two halves, each with a look of its own and the hour
+    // it starts. The half that is picked here is the one on the screen, whatever the hour: that is
+    // how the night look can be chosen at noon. Leaving Settings goes back to the clock.
+    const looksBox = document.getElementById("looks");
+    if (look().auto && !peekSlot) peekSlot = look().slot;
+    const markNow = () => {
+      const now = look().slot;
+      looksBox.querySelectorAll(".slot").forEach((el) => el.classList.toggle("now", el.dataset.slot === now));
+    };
+    const changeLook = (spin = false) => {
       const swap = () => {
-        applyTheme(t);
-        $app.querySelectorAll(".theme-opt").forEach((o) => o.classList.toggle("sel", o === b));
+        applyTheme(shownTheme());
+        drawLooks();
         const g = $app.querySelector(".big-gear");  // one fast turn; it stays behind the panels
-        if (g && motionOn()) { g.classList.remove("arrive", "boost"); void g.offsetWidth; g.classList.add("boost"); }
+        if (spin && g && motionOn()) { g.classList.remove("arrive", "boost"); void g.offsetWidth; g.classList.add("boost"); }
       };
       if (motionOn() && document.startViewTransition) document.startViewTransition(swap); else swap();
-    }));
+    };
+    function drawLooks() {
+      const L = look(), slot = L.auto ? peekSlot || L.slot : null, chosen = L.auto ? L[slot] : L.theme;
+      looksBox.innerHTML = `
+        <label class="switch"><input type="checkbox" id="autoLook" ${L.auto ? "checked" : ""}> ${esc(T("auto_theme"))}</label>
+        <p class="muted small look-hint">${esc(T("auto_theme_hint"))}</p>
+        ${L.auto ? `<div class="slots">${["day", "night"].map((k) => `
+          <div class="slot ${k === slot ? "sel" : ""}" data-slot="${k}">
+            <button type="button" class="slot-pick" data-slot-pick="${k}" aria-pressed="${k === slot}">
+              <span aria-hidden="true">${k === "day" ? "☀️" : "🌙"}</span>
+              <span>${esc(T("slot_" + k))}</span>
+              <span class="slot-now">${esc(T("slot_now"))}</span>
+            </button>
+            <label class="slot-time"><span>${esc(T("starts_at"))}</span>
+              <input type="time" data-slot-from="${k}" value="${L[k + "From"]}" aria-label="${esc(T("slot_" + k) + ": " + T("starts_at"))}"></label>
+          </div>`).join("")}</div>
+        <p class="muted small look-hint">${esc(T("slot_hint"))}</p>` : ""}
+        <div class="themes">${THEMES.map((t) => `
+          <button type="button" class="theme-opt ${t === chosen ? "sel" : ""}" data-theme-pick="${t}">
+            <div class="tp tp-${t}"></div>
+            <span class="theme-name"><span>${esc(T("theme_" + t))}</span>${L.auto && (t === L.day || t === L.night)
+              ? `<span class="slot-marks" aria-hidden="true">${t === L.day ? "☀️" : ""}${t === L.night ? "🌙" : ""}</span>` : ""}</span>
+          </button>`).join("")}
+        </div>`;
+      markNow();
+      onLookTick = L.auto ? markNow : null;
+      looksBox.querySelector("#autoLook").onchange = (e) => {
+        if (!e.target.checked) localStorage.setItem("ph_theme", shownTheme());  // the look on the screen stays
+        localStorage.setItem("ph_auto", e.target.checked ? "on" : "off");
+        peekSlot = e.target.checked ? look().slot : null;
+        changeLook();
+      };
+      looksBox.querySelectorAll("[data-slot-pick]").forEach((b) => (b.onclick = () => { peekSlot = b.dataset.slotPick; changeLook(); }));
+      looksBox.querySelectorAll("[data-slot-from]").forEach((i) => (i.onchange = () => {
+        if (!/^\d\d:\d\d/.test(i.value)) return;  // emptied: the hour stays as it was
+        localStorage.setItem(i.dataset.slotFrom === "day" ? "ph_day_from" : "ph_night_from", i.value.slice(0, 5));
+        markNow();  // the box is not drawn again here: the hour may still be being typed
+      }));
+      looksBox.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => {
+        const now = look(), t = b.dataset.themePick;
+        if (now.auto) localStorage.setItem((peekSlot || now.slot) === "day" ? "ph_theme_day" : "ph_theme_night", t);
+        else localStorage.setItem("ph_theme", t);
+        changeLook(true);
+      }));
+    }
+    drawLooks();
     document.getElementById("motionToggle").onchange = (e) => {
       localStorage.setItem("ph_motion", e.target.checked ? "on" : "off");
       applyMotion();
