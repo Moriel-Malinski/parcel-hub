@@ -13,8 +13,8 @@ android {
         applicationId = "app.parcelhub.helper"
         minSdk = 26        // Android 8
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1-test"
+        versionCode = 2
+        versionName = "0.2-test"
     }
 
     compileOptions {

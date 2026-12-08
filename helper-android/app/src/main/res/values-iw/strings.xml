@@ -1,7 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ParcelHub Helper</string>
-    <string name="intro">גרסת בדיקה. היא רק מציגה במסך הזה את מה שהיא קולטת. אין לה הרשאת אינטרנט, ולכן היא לא יכולה לשלוח שום דבר לשום מקום.</string>
+    <string name="intro">קולטת בטלפון הזה הודעות טקסט על משלוחים ומעבירה אותן ל-ParcelHub שלך. הכתובת היחידה שהיא פונה אליה היא ה-ParcelHub שחיברת אליה.</string>
+
+    <string name="conn_title">החיבור ל-ParcelHub</string>
+    <string name="conn_none">לא מחובר, ולכן ההודעות רק מוצגות כאן.\n\nכדי לחבר: פתח את ParcelHub בטלפון הזה, היכנס להגדרות, מצא את \"הודעות מהטלפון\" ולחץ על \"חיבור העוזר בטלפון הזה\".</string>
+    <string name="conn_ok">מחובר אל %1$s</string>
+    <string name="conn_unreachable">מחובר אל %1$s, אבל בניסיון האחרון לא התקבלה תשובה. זה קורה כשאתה מחוץ לבית, כש-Tailscale כבוי או כשהמחשב ישן. הודעות שממתינות יישלחו ברגע ש-ParcelHub יענה.</string>
+    <string name="conn_refused">ParcelHub בכתובת %1$s כבר לא מקבל את האפליקציה הזאת. לחץ שוב על כפתור החיבור בהגדרות של ParcelHub.</string>
+    <string name="conn_test">בדיקת החיבור</string>
+    <string name="conn_disconnect">ניתוק</string>
+    <string name="conn_filter_note">נשלחות רק הודעות שנראות כמו הודעות על משלוח. כל הודעה אחרת נשארת בטלפון הזה.</string>
+    <string name="conn_forward_all">לשלוח כל הודעה שנקלטת (לבדיקה בלבד)</string>
+
+    <string name="test_ok">ParcelHub ענה. החיבור עובד.</string>
+    <string name="test_unreachable">ParcelHub לא ענה. בדוק שאפשר לפתוח את ParcelHub בדפדפן של הטלפון הזה.</string>
+    <string name="test_refused">ParcelHub לא מקבל את המפתח של האפליקציה. לחץ שוב על כפתור החיבור בהגדרות של ParcelHub.</string>
+
+    <string name="link_title">לחבר ל-ParcelHub?</string>
+    <string name="link_text">הכתובת:\n⁦%1$s⁩\n\nמעכשיו הודעות על משלוחים שהאפליקציה קולטת יישלחו לכתובת הזאת, ורק אליה.\n\nלחץ על \"חיבור\" רק אם לחצת עכשיו על כפתור החיבור ב-ParcelHub שלך.</string>
+    <string name="link_replaces">זה יחליף את החיבור הקיים אל ⁦%1$s⁩.</string>
+    <string name="link_http">הכתובת הזאת לא מוצפנת (http). זה בסדר ברשת הביתית או דרך Tailscale.</string>
+    <string name="link_connect">חיבור</string>
+    <string name="cancel">ביטול</string>
+    <string name="ok">אישור</string>
+    <string name="link_bad">זה לא קישור חיבור של ParcelHub.</string>
+    <string name="link_checking">בודק את החיבור…</string>
+    <string name="link_done">מחובר ל-ParcelHub</string>
+    <string name="link_failed_title">החיבור לא הצליח</string>
+    <string name="link_failed_unreachable">לא התקבלה תשובה מהכתובת ⁦%1$s⁩. בדוק שאפשר לפתוח את ParcelHub בדפדפן של הטלפון הזה, ולחץ שוב על כפתור החיבור ב-ParcelHub.</string>
+    <string name="link_failed_refused">ParcelHub לא קיבל את המפתח. לחץ שוב על כפתור החיבור ב-ParcelHub.</string>
+
+    <string name="disconnect_title">לנתק מ-ParcelHub?</string>
+    <string name="disconnect_text">האפליקציה תמשיך לקלוט הודעות, אבל רק תציג אותן כאן. כדי להסיר את הטלפון גם מ-ParcelHub, לחץ על \"ניתוק\" בהגדרות של ParcelHub.</string>
 
     <string name="sms_title">קריאת SMS נכנסים</string>
     <string name="sms_ready">פועל. מחכה ל-SMS הבא.</string>
@@ -34,4 +65,15 @@
 
     <string name="source_sms">SMS</string>
     <string name="source_notification">התראה מ-%1$s</string>
+
+    <string name="state_kept">מוצגת רק כאן</string>
+    <string name="state_skipped">לא הודעה על משלוח: נשארה בטלפון הזה</string>
+    <string name="state_waiting">ממתינה לשליחה ל-ParcelHub</string>
+    <string name="state_sent">נשלחה ל-ParcelHub</string>
+    <string name="state_sent_step">נשלחה · נוספה ל-%1$s</string>
+    <string name="state_sent_added">נשלחה · חבילה חדשה: %1$s</string>
+    <string name="state_sent_ignored">נשלחה · ParcelHub לא מצא חבילה שהיא שייכת אליה</string>
+    <string name="state_sent_double">נשלחה · כבר הייתה ב-ParcelHub</string>
+    <string name="state_rejected">ParcelHub לא הצליח לקרוא את ההודעה</string>
+    <string name="send_one">שליחה ל-ParcelHub</string>
 </resources>

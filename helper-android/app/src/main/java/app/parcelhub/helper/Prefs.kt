@@ -3,7 +3,7 @@ package app.parcelhub.helper
 import android.content.Context
 import android.provider.Telephony
 
-/** The app's few switches. Everything that reads messages starts switched off. */
+/** The app's few switches and its link to ParcelHub. Everything that reads messages starts switched off. */
 class Prefs(context: Context) {
     private val app = context.applicationContext
     private val sp = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -29,6 +29,35 @@ class Prefs(context: Context) {
     var fromAllApps: Boolean
         get() = sp.getBoolean("from_all", false)
         set(value) = sp.edit().putBoolean("from_all", value).apply()
+
+    // ---- the link to your ParcelHub ----
+
+    /** Address of your ParcelHub, for example https://my-computer.tailnet.ts.net. Empty = not connected. */
+    var serverUrl: String
+        get() = sp.getString("server_url", "") ?: ""
+        set(value) = sp.edit().putString("server_url", value).apply()
+
+    /** The key ParcelHub gave this app. It only lets the app hand in messages. */
+    var serverKey: String
+        get() = sp.getString("server_key", "") ?: ""
+        set(value) = sp.edit().putString("server_key", value).apply()
+
+    val connected: Boolean
+        get() = serverUrl.isNotEmpty() && serverKey.isNotEmpty()
+
+    /** Send every caught message, even one that does not look like a delivery notice. For testing. */
+    var forwardAll: Boolean
+        get() = sp.getBoolean("forward_all", false)
+        set(value) = sp.edit().putBoolean("forward_all", value).apply()
+
+    /** "" = the last attempt worked; otherwise Sender.REFUSED or Sender.UNREACHABLE. */
+    var lastProblem: String
+        get() = sp.getString("last_problem", "") ?: ""
+        set(value) = sp.edit().putString("last_problem", value).apply()
+
+    fun disconnect() {
+        sp.edit().remove("server_url").remove("server_key").remove("last_problem").apply()
+    }
 
     /** Should a notification that came from this app be caught? */
     fun wants(packageName: String): Boolean {

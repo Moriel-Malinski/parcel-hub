@@ -1,7 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ParcelHub Helper</string>
-    <string name="intro">Test version. It only shows on this screen what it catches. It has no internet permission, so it cannot send anything anywhere.</string>
+    <string name="intro">Catches delivery text messages on this phone and passes them to your own ParcelHub. The only address it ever talks to is the ParcelHub you connect it to.</string>
+
+    <string name="conn_title">Connection to ParcelHub</string>
+    <string name="conn_none">Not connected, so messages are only shown here.\n\nTo connect: open ParcelHub on this phone, go to Settings, find \"Messages from the phone\" and press \"Connect the helper on this phone\".</string>
+    <string name="conn_ok">Connected to %1$s</string>
+    <string name="conn_unreachable">Connected to %1$s, but the last attempt got no answer. That happens when you are away from home, when Tailscale is off or when the computer is asleep. Waiting messages are sent as soon as ParcelHub answers.</string>
+    <string name="conn_refused">ParcelHub at %1$s no longer accepts this app. Press the connect button in ParcelHub\'s Settings again.</string>
+    <string name="conn_test">Test the connection</string>
+    <string name="conn_disconnect">Disconnect</string>
+    <string name="conn_filter_note">Only messages that look like delivery notices are sent. Every other message stays on this phone.</string>
+    <string name="conn_forward_all">Send every caught message (for a test only)</string>
+
+    <string name="test_ok">ParcelHub answered. The connection works.</string>
+    <string name="test_unreachable">ParcelHub did not answer. Check that this phone can open ParcelHub in the browser.</string>
+    <string name="test_refused">ParcelHub does not accept this app\'s key. Press the connect button in ParcelHub\'s Settings again.</string>
+
+    <string name="link_title">Connect to ParcelHub?</string>
+    <string name="link_text">Address:\n%1$s\n\nFrom now on, delivery messages that this app catches are sent to this address, and only there.\n\nPress \"Connect\" only if you just pressed the connect button in your own ParcelHub.</string>
+    <string name="link_replaces">This replaces the current connection to %1$s.</string>
+    <string name="link_http">This address is not encrypted (http). That is fine on your home network or through Tailscale.</string>
+    <string name="link_connect">Connect</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="link_bad">This is not a ParcelHub connection link.</string>
+    <string name="link_checking">Checking the connection…</string>
+    <string name="link_done">Connected to ParcelHub</string>
+    <string name="link_failed_title">Could not connect</string>
+    <string name="link_failed_unreachable">No answer from %1$s. Check that this phone can open ParcelHub in the browser, then press the connect button in ParcelHub again.</string>
+    <string name="link_failed_refused">ParcelHub did not accept the key. Press the connect button in ParcelHub again.</string>
+
+    <string name="disconnect_title">Disconnect from ParcelHub?</string>
+    <string name="disconnect_text">The app will go on catching messages, but will only show them here. To remove this phone from ParcelHub as well, press \"Disconnect\" in ParcelHub\'s Settings.</string>
 
     <string name="sms_title">Read incoming SMS</string>
     <string name="sms_ready">On. Waiting for the next SMS.</string>
@@ -34,4 +65,15 @@
 
     <string name="source_sms">SMS</string>
     <string name="source_notification">Notification from %1$s</string>
+
+    <string name="state_kept">Only shown here</string>
+    <string name="state_skipped">Not a delivery message: it stayed on this phone</string>
+    <string name="state_waiting">Waiting to be sent to ParcelHub</string>
+    <string name="state_sent">Sent to ParcelHub</string>
+    <string name="state_sent_step">Sent · added to %1$s</string>
+    <string name="state_sent_added">Sent · new package: %1$s</string>
+    <string name="state_sent_ignored">Sent · ParcelHub found no package that it belongs to</string>
+    <string name="state_sent_double">Sent · ParcelHub already had it</string>
+    <string name="state_rejected">ParcelHub could not read this message</string>
+    <string name="send_one">Send to ParcelHub</string>
 </resources>

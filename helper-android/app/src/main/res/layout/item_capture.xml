@@ -32,4 +32,21 @@
         android:textColor="?android:attr/textColorPrimary"
         android:textIsSelectable="true"
         android:textSize="16sp" />
+
+    <!-- What happened to the message: stayed here, waiting, or sent and what ParcelHub did with it -->
+    <TextView
+        android:id="@+id/capture_state"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="13sp" />
+
+    <Button
+        android:id="@+id/capture_send"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="@string/send_one"
+        android:visibility="gone" />
 </LinearLayout>

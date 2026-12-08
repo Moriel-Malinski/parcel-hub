@@ -40,7 +40,17 @@ class NotificationWatcher : NotificationListenerService() {
             }
 
             if (text.isBlank()) return
-            CaptureStore.add(this, Capture(sbn.postTime, CaptureStore.NOTIFICATION, sbn.packageName, title, text))
+            val capture = CaptureStore.add(this, sbn.postTime, CaptureStore.NOTIFICATION, sbn.packageName, title, text)
+            if (capture != null && capture.state == CaptureStore.WAITING) {
+                val app = applicationContext
+                Thread {
+                    try {
+                        Sender.sendNow(app)
+                    } catch (e: Exception) {
+                        Log.w("ParcelHubHelper", "Could not send", e)
+                    }
+                }.start()
+            }
         } catch (e: Exception) {
             Log.w("ParcelHubHelper", "Could not read a notification", e)
         }

@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!--
-        This test version has NO internet permission, so it cannot send anything anywhere.
-        It only shows on its own screen what it catches.
-    -->
+    <!-- Reading incoming SMS. Asked for on the screen, and only when you switch it on. -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
+    <!--
+        Internet: used for one thing only, sending delivery messages to the ParcelHub address
+        you connected the app to (see Sender.kt). The app contains no other address.
+        Network state: lets Android wake the app to try again when the network is back.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Only so the list can show an app's name ("Messages") instead of its technical id. -->
     <queries>
@@ -16,19 +21,33 @@
         </intent>
     </queries>
 
+    <!--
+        usesCleartextTraffic: a ParcelHub at home often has a plain http:// address
+        (http://192.168.x.x:8787, or an address inside Tailscale, which encrypts the traffic itself).
+    -->
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/AppTheme">
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- The connect button in ParcelHub opens parcelhub-helper://connect?url=...&key=... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="parcelhub-helper" android:host="connect" />
             </intent-filter>
         </activity>
 
@@ -52,5 +71,11 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Sends messages that had to wait. Only Android itself can start it. -->
+        <service
+            android:name=".SendJob"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>
