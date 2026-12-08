@@ -483,7 +483,7 @@
       }
       const ev = peekCache[id];
       box.innerHTML = ev.length ? `<ol class="peek-list">${ev.map((x, k) => `
-        <li class="s-${esc(x.status || "pending")}" style="--k:${k}"><span>${esc(x.description)}</span>
+        <li class="s-${esc(x.status || "pending")}" style="--k:${k}"><span class="own-dir">${esc(x.description)}</span>
           <small>${esc(fmtDateTime(x.time))}${x.location ? " · " + esc(x.location) : ""}</small></li>`).join("")}</ol>`
         : `<p class="muted small">${esc(T("no_events"))}</p>`;
       box.hidden = false;
@@ -629,7 +629,7 @@
           <h3>${esc(T("timeline"))}</h3>
           ${p.events.length ? `<ol class="timeline">${p.events.map((e) => `
             <li class="s-${esc(e.status || p.status)}">
-              <div>${esc(e.description)}</div>
+              <div class="own-dir">${esc(e.description)}</div>
               <div class="t-meta">${esc(fmtDateTime(e.time))}${e.location ? " · " + esc(e.location) : ""}${e.carrier ? " · " + esc(e.carrier) : ""}</div>
             </li>`).join("")}</ol>` : `<p class="muted">${esc(T("no_events"))}</p>`}
         </section>
@@ -825,6 +825,17 @@
         </section>
 
         <section class="panel">
+          <h3>💬 ${esc(T("phone_msgs"))}</h3>
+          <p class="muted small">${esc(T("phone_msgs_help"))} <a href="https://github.com/Moriel-Malinski/parcel-hub/blob/main/docs/HELPER.md" target="_blank" rel="noopener noreferrer">${esc(T("setup_guide"))}</a></p>
+          <div id="helperPhones" class="small"></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn primary" id="helperConnect">${esc(T("helper_connect"))}</button>
+          </div>
+          <div id="helperNote" class="muted small" style="margin-top:8px"></div>
+          <div id="helperRecent" class="small" style="margin-top:14px"></div>
+        </section>
+
+        <section class="panel">
           <h3>🤖 ${esc(T("ai_agents"))}</h3>
           <p class="muted small">${esc(T("ai_help"))} <a href="https://github.com/Moriel-Malinski/parcel-hub/blob/main/docs/AI_AGENTS.md" target="_blank" rel="noopener noreferrer">${esc(T("setup_guide"))}</a></p>
           <div id="tokenList" class="small"></div>
@@ -912,8 +923,10 @@
     document.getElementById("logoutBtn").onclick = async () => { await api("/api/logout", { method: "POST" }); route("#/login"); };
 
     drawTokens();
+    drawHelper();
     drawCarriers();
     drawUpdate(false);
+    document.getElementById("helperConnect").onclick = connectHelper;
     document.getElementById("updCheck").onclick = () => drawUpdate(true);
     document.getElementById("tokCreate").onclick = async () => {
       try {
@@ -1004,6 +1017,60 @@
       await api(`/api/carriers/${id}/key`, { method: "PUT", body: { key: v } });
       toast(T("saved")); drawCarriers();
     }));
+  }
+
+  // ---------- messages from the phone (the ParcelHub Helper app) ----------
+  let helperPending = null;  // the phone whose connect link was just made and is still waiting for its helper app
+  async function drawHelper() {
+    const phones = document.getElementById("helperPhones"), list = document.getElementById("helperRecent");
+    if (!phones || !list) return;
+    let data;
+    try { data = await api("/api/helper"); } catch { return; }
+    if (helperPending && data.phones.some((p) => p.id === helperPending)) {
+      helperPending = null;
+      const note = document.getElementById("helperNote");
+      if (note) note.textContent = "";
+    }
+    phones.innerHTML = data.phones.length ? data.phones.map((p) => `
+      <div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0">
+        <span>📱 ${esc(p.name)} <span class="muted">· ${esc(T("helper_connected", { t: rel(p.created_at) }))} · ${esc(T("helper_last", { t: rel(p.last_seen) }))}</span></span>
+        <button class="btn small danger" data-unlink="${esc(p.id)}">${esc(T("helper_disconnect"))}</button>
+      </div>`).join("") : `<span class="muted">${esc(T("helper_none"))}</span>`;
+    phones.querySelectorAll("[data-unlink]").forEach((b) => (b.onclick = async () => {
+      await api(`/api/helper/key/${b.dataset.unlink}`, { method: "DELETE" });
+      drawHelper();
+    }));
+
+    const outcome = (m) => m.result === "step" ? T("msg_step", { p: m.package || "" })
+      : m.result === "added" ? T("msg_added", { p: m.package || "" }) : T("msg_ignored");
+    list.innerHTML = data.recent.length ? `
+      <div class="row" style="justify-content:space-between"><b>${esc(T("helper_recent"))}</b>
+        <button class="btn small" id="helperClear">${esc(T("helper_clear"))}</button></div>
+      ${data.recent.slice(0, 10).map((m) => `
+        <div style="border-bottom:1px solid var(--line);padding:7px 0">
+          <div class="muted">${esc(rel(m.when))}${m.sender ? " · " + esc(m.sender) : ""}</div>
+          <div class="own-dir">${esc(m.preview)}</div>
+          <div>${m.package_id ? `<a href="#/p/${Number(m.package_id)}">${esc(outcome(m))}</a>` : `<span class="muted">${esc(outcome(m))}</span>`}</div>
+        </div>`).join("")}` : "";
+    const clear = document.getElementById("helperClear");
+    if (clear) clear.onclick = async () => { await api("/api/helper/recent", { method: "DELETE" }); drawHelper(); };
+  }
+
+  // Makes a key for the helper app and hands it over through a link that only that app opens.
+  // The key goes straight from ParcelHub to the app: nobody has to see, copy or type it.
+  async function connectHelper() {
+    const note = document.getElementById("helperNote");
+    if (!/Android/i.test(navigator.userAgent)) { note.textContent = T("helper_on_phone"); return; }
+    try {
+      const r = await api("/api/helper/key", { method: "POST", body: { name: "Android" } });
+      const link = `parcelhub-helper://connect?url=${encodeURIComponent(location.origin)}&key=${encodeURIComponent(r.key)}`;
+      helperPending = r.id;
+      // The link normally opens the helper by itself. The button is for a browser that waits for a tap.
+      note.innerHTML = `${esc(T("helper_opening"))}
+        <div style="margin-top:8px"><a class="btn small" href="${esc(link)}">${esc(T("helper_open"))}</a></div>`;
+      location.href = link;
+      setTimeout(drawHelper, 4000);
+    } catch (e) { toast(e.message); }
   }
 
   async function drawTokens() {
@@ -1229,9 +1296,19 @@
     await transition(render);
     const upd = localStorage.getItem("ph_updated_to");
     if (upd) { localStorage.removeItem("ph_updated_to"); setTimeout(() => toast(T("update_done", { v: upd })), 600); }
-    // Refresh the list when the app comes back to the foreground.
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && (location.hash === "" || location.hash === "#/")) render();
+    // When the app comes back to the foreground: if ParcelHub was updated meanwhile (from another
+    // device), load the new version; otherwise just refresh the list.
+    document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState !== "visible") return;
+      const busy = location.hash === "#/add" || document.querySelector(".sheet-backdrop");  // don't interrupt typing or an open sheet
+      if (!busy && state.version) {
+        try {
+          const st = await fetch("/api/status", { cache: "no-store" }).then((r) => r.json());
+          if (st.version && st.version !== state.version) { location.reload(); return; }
+        } catch { /* server not reachable right now */ }
+      }
+      if (location.hash === "" || location.hash === "#/") render();
+      if (location.hash === "#/settings") drawHelper();  // back from the helper app: show the connected phone
     });
   }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

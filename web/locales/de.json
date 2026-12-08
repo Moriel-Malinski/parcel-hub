@@ -212,5 +212,20 @@
   "theme_glass": "Glas",
   "theme_mission": "Kontrollzentrum",
   "theme_classic": "Klassisch",
-  "undo": "Rückgängig"
+  "undo": "Rückgängig",
+  "phone_msgs": "Nachrichten vom Telefon",
+  "phone_msgs_help": "Die App ParcelHub Helper für Android gibt Liefer-SMS an ParcelHub weiter, wo sie zu Schritten im Weg des Pakets werden. Andere Nachrichten verlassen das Telefon nie.",
+  "helper_connect": "Helfer auf diesem Telefon verbinden",
+  "helper_on_phone": "Öffne ParcelHub auf deinem Android-Telefon und tippe dort auf diese Schaltfläche.",
+  "helper_opening": "Die Helfer-App sollte sich jetzt öffnen und um Bestätigung bitten. Wenn nichts passiert ist, tippe auf die Schaltfläche unten. Wenn auch das nichts bewirkt, ist der Helfer auf diesem Telefon nicht installiert.",
+  "helper_open": "Helfer-App öffnen",
+  "helper_none": "Noch kein Telefon verbunden.",
+  "helper_connected": "verbunden {t}",
+  "helper_last": "letzter Kontakt {t}",
+  "helper_disconnect": "Trennen",
+  "helper_recent": "Neueste Nachrichten",
+  "msg_step": "Zu {p} hinzugefügt",
+  "msg_added": "Neues Paket: {p}",
+  "msg_ignored": "Keinem Paket zugeordnet",
+  "helper_clear": "Liste leeren"
 }

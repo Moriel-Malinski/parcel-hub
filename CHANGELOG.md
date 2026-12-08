@@ -3,6 +3,17 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.8.0 — Delivery text messages from your phone
+- New: the ParcelHub Helper app for Android (test version) passes delivery text messages to ParcelHub. A message that mentions the tracking or order number of one of your packages becomes a step in that package's journey, marked 💬
+- A delivery message with a tracking number ParcelHub doesn't know yet adds that package. Any other message is only listed in Settings, and nothing else is done with it
+- Connect the phone with one button: Settings → Messages from the phone. The helper gets a key of its own that can only hand in messages, and you can disconnect it there
+- Text in another language than the screen (Hebrew inside English, or the other way round) now keeps its word order
+- See docs/HELPER.md for installing the helper
+
+## 0.7.1 — Updates reach every device at once
+- After an update, a phone or another computer could keep showing the old screens for up to an hour (for example, no "Appearance" section in Settings). Now every device loads the new version right away
+- An app that was left open loads the new version by itself when you come back to it
+
 ## 0.7.0 — New look and motion
 - New "glass + neon" design, and four more styles to choose from in Settings → Appearance (Neon, Glass, Mission control, Classic)
 - Package cards show a journey line, a moving status icon and an arrow that opens the last steps

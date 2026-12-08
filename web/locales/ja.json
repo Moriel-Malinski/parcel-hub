@@ -212,5 +212,20 @@
   "theme_glass": "ガラス",
   "theme_mission": "ミッションコントロール",
   "theme_classic": "クラシック",
-  "undo": "元に戻す"
+  "undo": "元に戻す",
+  "phone_msgs": "スマホからのメッセージ",
+  "phone_msgs_help": "Android 用の ParcelHub Helper アプリが配達に関する SMS を ParcelHub に渡し、荷物の経過のステップになります。それ以外のメッセージがスマホの外に出ることはありません。",
+  "helper_connect": "このスマホでヘルパーを接続",
+  "helper_on_phone": "Android スマホで ParcelHub を開き、そこでこのボタンを押してください。",
+  "helper_opening": "ヘルパーアプリが開き、確認を求めるはずです。何も起きない場合は、下のボタンを押してください。それでも何も起きない場合、このスマホにはヘルパーがインストールされていません。",
+  "helper_open": "ヘルパーアプリを開く",
+  "helper_none": "まだスマホは接続されていません。",
+  "helper_connected": "接続：{t}",
+  "helper_last": "最後の通信：{t}",
+  "helper_disconnect": "接続を解除",
+  "helper_recent": "最近のメッセージ",
+  "msg_step": "{p} に追加しました",
+  "msg_added": "新しい荷物：{p}",
+  "msg_ignored": "荷物に関連付けられていません",
+  "helper_clear": "リストを消去"
 }

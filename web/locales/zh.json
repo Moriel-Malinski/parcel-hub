@@ -212,5 +212,20 @@
   "theme_glass": "玻璃",
   "theme_mission": "任务控制",
   "theme_classic": "经典",
-  "undo": "撤销"
+  "undo": "撤销",
+  "phone_msgs": "来自手机的消息",
+  "phone_msgs_help": "安卓版 ParcelHub Helper 应用会把派送短信转给 ParcelHub，并成为包裹行程中的步骤。其他消息不会离开手机。",
+  "helper_connect": "在这部手机上连接助手",
+  "helper_on_phone": "请在安卓手机上打开 ParcelHub，并在那里点按此按钮。",
+  "helper_opening": "助手应用现在应该会打开并请你确认。如果没有反应，请点下面的按钮。如果还是没有反应，说明这部手机上没有安装助手。",
+  "helper_open": "打开助手应用",
+  "helper_none": "还没有连接手机。",
+  "helper_connected": "{t}连接",
+  "helper_last": "最近联系：{t}",
+  "helper_disconnect": "断开连接",
+  "helper_recent": "最新消息",
+  "msg_step": "已添加到 {p}",
+  "msg_added": "新包裹：{p}",
+  "msg_ignored": "未关联到包裹",
+  "helper_clear": "清空列表"
 }

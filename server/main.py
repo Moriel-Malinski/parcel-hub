@@ -7,14 +7,15 @@ import sys
 import time
 from contextlib import asynccontextmanager
 from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, db, gmail, netinfo, settings, tracker, updater
+from . import __version__, db, gmail, inbox, netinfo, settings, tracker, updater
 from .detect import find_tracking_numbers
 from . import carriers as carrier_registry
 from .providers import get_provider
@@ -119,7 +120,11 @@ OPEN_PATHS = {"/api/status", "/api/login", "/api/setup"}
 @app.middleware("http")
 async def auth_guard(request: Request, call_next):
     path = request.url.path
-    if path.startswith("/api/") and path not in OPEN_PATHS and not _logged_in(request):
+    if path.startswith("/api/inbox"):
+        # The helper app's own key opens this door and no other.
+        if not (_helper_ok(request) or _logged_in(request)):
+            return JSONResponse({"detail": "This key is not connected to ParcelHub"}, status_code=401)
+    elif path.startswith("/api/") and path not in OPEN_PATHS and not _logged_in(request):
         return JSONResponse({"detail": "Not logged in"}, status_code=401)
     resp = await call_next(request)
     resp.headers["X-Content-Type-Options"] = "nosniff"
@@ -460,6 +465,108 @@ def delete_token(tid: str, request: Request):
     return {"ok": True}
 
 
+# ---------------- messages from the phone (the ParcelHub Helper app) ----------------
+#
+# The helper forwards delivery text messages. It gets a key of its own that opens
+# /api/inbox and nothing else: it cannot read packages, settings or anything about you.
+
+class HelperKeyIn(BaseModel):
+    name: str | None = None
+
+
+class InboxIn(BaseModel):
+    text: str
+    source: str = "sms"         # "sms" or "notification"
+    app: str | None = None      # for a notification: the app that showed it
+    sender: str | None = None
+    time: int | None = None     # when it arrived on the phone, in milliseconds
+
+
+HELPER_LINK_MINUTES = 10  # a connect link that no phone used stops working after this long
+
+
+def _link_expired(key: dict) -> bool:
+    """A key that was made by the connect button but never reached a helper app."""
+    if key.get("last_seen"):
+        return False
+    try:
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(key["created_at"])
+    except (KeyError, ValueError):
+        return True
+    return age > timedelta(minutes=HELPER_LINK_MINUTES)
+
+
+def _helper_ok(request: Request) -> bool:
+    auth = request.headers.get("authorization", "")
+    if not auth.lower().startswith("bearer "):
+        return False
+    digest = hashlib.sha256(auth[7:].strip().encode()).hexdigest()
+    keys = db.kv_get("helper_keys", [])
+    for k in keys:
+        if hmac.compare_digest(k["hash"], digest):
+            if _link_expired(k):
+                return False
+            now = db.now_iso()
+            if (k.get("last_seen") or "")[:16] != now[:16]:  # note it at most once a minute
+                k["last_seen"] = now
+                db.kv_set("helper_keys", keys)
+            return True
+    return False
+
+
+@app.get("/api/helper")
+def helper_state(request: Request):
+    _cookie_only(request)
+    # A phone is listed once its helper app has really been in touch, not when the button was pressed.
+    return {"phones": [{"id": k["id"], "name": k["name"], "created_at": k["created_at"],
+                        "last_seen": k["last_seen"]} for k in db.kv_get("helper_keys", []) if k.get("last_seen")],
+            "recent": inbox.recent()}
+
+
+@app.post("/api/helper/key")
+def helper_key_create(body: HelperKeyIn, request: Request):
+    _cookie_only(request)
+    key = "phh_" + secrets.token_urlsafe(32)
+    # A key that no phone ever used (the button was pressed where the helper isn't installed) is dropped.
+    keys = [k for k in db.kv_get("helper_keys", []) if k.get("last_seen")]
+    item = {"id": secrets.token_hex(6), "name": (body.name or "Phone").strip()[:60] or "Phone",
+            "created_at": db.now_iso(), "last_seen": None,
+            "hash": hashlib.sha256(key.encode()).hexdigest()}
+    keys.append(item)
+    db.kv_set("helper_keys", keys[-10:])
+    # Handed to the helper app once; only its fingerprint is kept here.
+    return {"key": key, "id": item["id"]}
+
+
+@app.delete("/api/helper/key/{kid}")
+def helper_key_delete(kid: str, request: Request):
+    _cookie_only(request)
+    db.kv_set("helper_keys", [k for k in db.kv_get("helper_keys", []) if k["id"] != kid])
+    return {"ok": True}
+
+
+@app.delete("/api/helper/recent")
+def helper_recent_clear(request: Request):
+    _cookie_only(request)
+    inbox.clear_recent()
+    return {"ok": True}
+
+
+@app.get("/api/inbox/ping")
+def inbox_ping():
+    """The helper's "test connection" button."""
+    return {"ok": True, "name": "ParcelHub", "version": __version__}
+
+
+@app.post("/api/inbox")
+def inbox_post(body: InboxIn):
+    out = inbox.handle(source=body.source, app=body.app, sender=body.sender,
+                       text=body.text[:inbox.MAX_TEXT * 2], when=inbox.to_iso(body.time))
+    if out["result"] == "added" and out["package_id"]:
+        tracker.refresh_async([out["package_id"]])  # look the new package up without making the phone wait
+    return out
+
+
 # ---------------- addresses & QR ----------------
 
 @app.get("/api/info")
@@ -488,9 +595,21 @@ def qr(text: str):
 
 # ---------------- web app ----------------
 
+PAGE_FILES = ("style.css", "i18n.js", "app.js")
+
+
 @app.get("/")
 def index():
-    return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+    # The files the page loads get an address that changes whenever they change
+    # ("/app.js?v=0.7.1-1765181234"), so no browser can keep running an old copy after an update.
+    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    for name in PAGE_FILES:
+        try:
+            stamp = int((WEB_DIR / name).stat().st_mtime)
+        except OSError:
+            continue
+        html = html.replace(f'"/{name}"', f'"/{name}?v={__version__}-{stamp}"')
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/sw.js")
@@ -498,5 +617,15 @@ def service_worker():
     return FileResponse(WEB_DIR / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
-app.mount("/", StaticFiles(directory=WEB_DIR), name="web")
+class WebFiles(StaticFiles):
+    """The app's own files. "no-cache" = the browser must ask "has it changed?" before reusing a copy.
+    Without it browsers guess, and after an update a phone could show the old app for up to an hour."""
+
+    async def get_response(self, path: str, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers.setdefault("Cache-Control", "no-cache")
+        return resp
+
+
+app.mount("/", WebFiles(directory=WEB_DIR), name="web")
 

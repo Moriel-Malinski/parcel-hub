@@ -212,5 +212,20 @@
   "theme_glass": "Cam",
   "theme_mission": "Kontrol merkezi",
   "theme_classic": "Klasik",
-  "undo": "Geri al"
+  "undo": "Geri al",
+  "phone_msgs": "Telefondan gelen mesajlar",
+  "phone_msgs_help": "Android için ParcelHub Helper uygulaması teslimat SMS'lerini ParcelHub'a iletir ve bunlar paketin yolculuğundaki adımlara dönüşür. Diğer mesajlar telefondan asla çıkmaz.",
+  "helper_connect": "Yardımcıyı bu telefonda bağla",
+  "helper_on_phone": "ParcelHub'ı Android telefonunda aç ve bu düğmeye orada bas.",
+  "helper_opening": "Yardımcı uygulama şimdi açılmalı ve onayınızı istemeli. Hiçbir şey olmadıysa aşağıdaki düğmeye basın. O da işe yaramazsa yardımcı bu telefonda yüklü değildir.",
+  "helper_open": "Yardımcı uygulamayı aç",
+  "helper_none": "Henüz bağlı bir telefon yok.",
+  "helper_connected": "bağlandı: {t}",
+  "helper_last": "son temas: {t}",
+  "helper_disconnect": "Bağlantıyı kes",
+  "helper_recent": "Son mesajlar",
+  "msg_step": "{p} paketine eklendi",
+  "msg_added": "Yeni paket: {p}",
+  "msg_ignored": "Bir pakete bağlanmadı",
+  "helper_clear": "Listeyi temizle"
 }

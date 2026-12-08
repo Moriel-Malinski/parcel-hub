@@ -335,6 +335,10 @@ input:focus, select:focus, textarea:focus, .search:focus {
 
 .muted { color: var(--muted); }
 .small { font-size: .85rem; }
+/* Text that comes in its own language (a courier's wording, a message from the phone): Hebrew inside an
+   English screen keeps its word order, and the other way round. The line still starts on the screen's side. */
+.own-dir { unicode-bidi: plaintext; text-align: left; }
+[dir="rtl"] .own-dir { text-align: right; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 
 /* ---------- menu sheet ---------- */

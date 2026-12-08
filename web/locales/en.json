@@ -212,5 +212,20 @@
   "theme_glass": "Glass",
   "theme_mission": "Mission control",
   "theme_classic": "Classic",
-  "undo": "Undo"
+  "undo": "Undo",
+  "phone_msgs": "Messages from the phone",
+  "phone_msgs_help": "The ParcelHub Helper app for Android passes delivery text messages to ParcelHub, where they become steps in the package's journey. Other messages never leave the phone.",
+  "helper_connect": "Connect the helper on this phone",
+  "helper_on_phone": "Open ParcelHub on your Android phone and press this button there.",
+  "helper_opening": "The helper app should open now and ask you to confirm. If nothing happened, press the button below. If that does nothing either, the helper is not installed on this phone.",
+  "helper_open": "Open the helper app",
+  "helper_none": "No phone is connected yet.",
+  "helper_connected": "connected {t}",
+  "helper_last": "last contact {t}",
+  "helper_disconnect": "Disconnect",
+  "helper_recent": "Latest messages",
+  "msg_step": "Added to {p}",
+  "msg_added": "New package: {p}",
+  "msg_ignored": "Not linked to a package",
+  "helper_clear": "Clear list"
 }

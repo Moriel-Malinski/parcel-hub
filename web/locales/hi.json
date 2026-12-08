@@ -212,5 +212,20 @@
   "theme_glass": "ग्लास",
   "theme_mission": "मिशन कंट्रोल",
   "theme_classic": "क्लासिक",
-  "undo": "पूर्ववत करें"
+  "undo": "पूर्ववत करें",
+  "phone_msgs": "फ़ोन से आए संदेश",
+  "phone_msgs_help": "Android के लिए ParcelHub Helper ऐप डिलीवरी के SMS ParcelHub को भेजता है, और वे पैकेज की यात्रा के चरण बन जाते हैं। बाकी संदेश फ़ोन से कभी बाहर नहीं जाते।",
+  "helper_connect": "इस फ़ोन पर सहायक को जोड़ें",
+  "helper_on_phone": "अपने Android फ़ोन पर ParcelHub खोलें और वहाँ यह बटन दबाएँ।",
+  "helper_opening": "सहायक ऐप अब खुलना चाहिए और आपसे पुष्टि माँगेगा। अगर कुछ नहीं हुआ, तो नीचे का बटन दबाएँ। अगर उससे भी कुछ न हो, तो सहायक इस फ़ोन पर इंस्टॉल नहीं है।",
+  "helper_open": "सहायक ऐप खोलें",
+  "helper_none": "अभी कोई फ़ोन जुड़ा नहीं है।",
+  "helper_connected": "जुड़ा {t}",
+  "helper_last": "आख़िरी संपर्क {t}",
+  "helper_disconnect": "अलग करें",
+  "helper_recent": "ताज़ा संदेश",
+  "msg_step": "{p} में जोड़ा गया",
+  "msg_added": "नया पैकेज: {p}",
+  "msg_ignored": "किसी पैकेज से नहीं जुड़ा",
+  "helper_clear": "सूची साफ़ करें"
 }

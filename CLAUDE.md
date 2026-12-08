@@ -44,3 +44,12 @@ When the user asks to add a carrier, follow docs/CARRIERS.md:
 ## Adding a provider
 
 Create `server/providers/<name>.py` with a `TrackingProvider` subclass (`fetch()`, and `register()` if the API needs numbers registered first), add it to `get_providers()` in `server/providers/__init__.py` (the order there is the fallback order), add a settings key in `server/settings.py`, and add the field to the Settings page.
+
+## The Android helper app
+
+`helper-android/` is a small Kotlin app (no libraries) that passes delivery text messages from the phone to `POST /api/inbox` (`server/inbox.py`). User guide: docs/HELPER.md.
+
+- It is built by GitHub, not on this machine: a push to the `android-helper` branch runs `.github/workflows/helper-android.yml`, and the install file and the build log land on the `helper-builds` branch.
+- Its key (`phh_…`, made in Settings → Messages from the phone) opens `/api/inbox*` and nothing else. Keep it that way.
+- Only messages that look like delivery notices may leave the phone (`DeliveryFilter.kt`), and the app talks to one address only: the ParcelHub it was connected to. Never add another address.
+- Never commit a signing key (`*.keystore`, `*.jks`).

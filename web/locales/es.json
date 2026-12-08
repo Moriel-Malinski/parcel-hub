@@ -212,5 +212,20 @@
   "theme_glass": "Cristal",
   "theme_mission": "Centro de control",
   "theme_classic": "Clásico",
-  "undo": "Deshacer"
+  "undo": "Deshacer",
+  "phone_msgs": "Mensajes del teléfono",
+  "phone_msgs_help": "La app ParcelHub Helper para Android envía a ParcelHub los SMS de entrega, y se convierten en pasos del recorrido del paquete. Los demás mensajes nunca salen del teléfono.",
+  "helper_connect": "Conectar el ayudante en este teléfono",
+  "helper_on_phone": "Abre ParcelHub en tu teléfono Android y pulsa este botón allí.",
+  "helper_opening": "La app ayudante debería abrirse ahora y pedirte confirmación. Si no ha pasado nada, pulsa el botón de abajo. Si eso tampoco hace nada, el ayudante no está instalado en este teléfono.",
+  "helper_open": "Abrir la app ayudante",
+  "helper_none": "Todavía no hay ningún teléfono conectado.",
+  "helper_connected": "conectado {t}",
+  "helper_last": "último contacto {t}",
+  "helper_disconnect": "Desconectar",
+  "helper_recent": "Últimos mensajes",
+  "msg_step": "Añadido a {p}",
+  "msg_added": "Paquete nuevo: {p}",
+  "msg_ignored": "Sin vincular a un paquete",
+  "helper_clear": "Vaciar la lista"
 }

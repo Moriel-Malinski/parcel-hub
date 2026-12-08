@@ -73,3 +73,21 @@ def test_temu_gaash_email():
     assert find_tracking_numbers(text) == ["TMU123456789"]
     assert find_tracking_numbers("Your DHL tracking number is 1234567890.") == ["1234567890"]
     assert find_tracking_numbers("הזמנה חדשה מס' 40718") == []
+
+
+def test_web_files_are_never_stale():
+    """After an update no device may keep running old files: the page asks for addresses that
+    change with the files, and every web file tells the browser to check before reusing a copy."""
+    import re
+    c = TestClient(app)
+    r = c.get("/")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+    urls = re.findall(r'"(/(?:style\.css|i18n\.js|app\.js)\?v=[\w.\-]+)"', r.text)
+    assert len(urls) == 3, r.text
+    for u in urls + ["/app.js", "/locales/en.json", "/icon.svg", "/sw.js"]:
+        f = c.get(u)
+        assert f.status_code == 200, u
+        assert f.headers["cache-control"] == "no-cache", u
+    # the browser's "has it changed?" question gets a short "no"
+    etag = c.get("/app.js").headers["etag"]
+    assert c.get("/app.js", headers={"If-None-Match": etag}).status_code == 304
