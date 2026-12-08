@@ -12,7 +12,7 @@ If you shop online a lot (AliExpress, Temu, Shein, Amazon, iHerb…), you end up
 ParcelHub puts them together:
 
 - **One list, grouped by what matters**: needs you (ready for pickup / problem), arriving today, on the way, waiting for info, delivered.
-- **Full journey for each package**: every scan, place and time, from every carrier along the way.
+- **Full journey for each package**: every scan, place and time, from every carrier along the way. Each step has an icon for its phase (warehouse, plane, customs, courier, home) and a name in your language.
 - **Estimated arrival** and days since you ordered.
 - **"Stuck" warning** when a package hasn't moved for a week.
 - **Gmail import**: reads shipping emails and adds the tracking numbers by itself.

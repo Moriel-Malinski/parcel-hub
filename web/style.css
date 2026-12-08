@@ -210,6 +210,8 @@ input:focus, select:focus, textarea:focus, .search:focus {
 .card-head { display: flex; align-items: flex-start; gap: 10px; position: relative; z-index: 1; }
 .card-title { font-weight: 700; line-height: 1.3; flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 1.02rem; }
 .card-meta { color: var(--muted); font-size: .82rem; margin-top: 3px; font-weight: 500; }
+/* A long name or a long last step is cut after two lines on the list; the package's page shows all of it */
+.card-name, .card-event > .grow { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .card-event { margin-top: 10px; font-size: .9rem; display: flex; gap: 8px; color: #cfd8f2; position: relative; z-index: 1; }
 .card-event .when { color: var(--muted); white-space: nowrap; font-size: .82rem; }
 .card-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; position: relative; z-index: 1; }
@@ -290,18 +292,26 @@ input:focus, select:focus, textarea:focus, .search:focus {
 .info dd { margin: 0; overflow-wrap: anywhere; }
 
 .timeline { list-style: none; margin: 0; padding: 0; }
-.timeline li { position: relative; padding-inline-start: 26px; padding-bottom: 20px; }
-.timeline li::before {
-  content: ""; position: absolute; inset-inline-start: 4px; top: 5px; width: 11px; height: 11px; border-radius: 50%;
-  background: var(--bg-2); border: 2px solid var(--c); box-shadow: 0 0 10px var(--c);
+.timeline li { position: relative; padding: 4px 0 20px; padding-inline-start: 42px; min-height: 50px; }
+/* Each step has a round badge with an icon for its phase: warehouse, plane, customs, van, home... */
+.timeline .t-ico {
+  position: absolute; inset-inline-start: 0; top: 0; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--c);
+  background: var(--bg-2); border: 2px solid color-mix(in srgb, var(--c) 55%, transparent);
 }
+.timeline .t-ico svg { width: 16px; height: 16px; }
 .timeline li::after {
-  content: ""; position: absolute; inset-inline-start: 9px; top: 20px; bottom: -2px; width: 2px;
+  content: ""; position: absolute; inset-inline-start: 14px; top: 33px; bottom: 1px; width: 2px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--c) 60%, transparent), rgba(255, 255, 255, 0.06));
 }
 .timeline li:last-child::after { display: none; }
 .timeline li:first-child { font-weight: 650; }
-.timeline li:first-child::before { background: var(--c); }
+.timeline li:first-child .t-ico {
+  border-color: var(--c); background: color-mix(in srgb, var(--c) 24%, var(--bg-2));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--c) 70%, transparent);
+}
+/* The carrier's own words, under the step's name in the reader's language */
+.timeline .t-orig { color: var(--muted); font-size: .86rem; font-weight: 400; margin-top: 2px; }
 .timeline .t-meta { color: var(--muted); font-size: .8rem; font-weight: 400; margin-top: 4px; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -398,6 +408,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 /* ---------- settings ---------- */
 .carrier-row { border-bottom: 1px solid var(--line); padding: 12px 0; }
 .carrier-row:last-child { border-bottom: 0; }
+.settings-top { margin: 6px 0 2px; gap: 10px; }
+.settings-top .version-chip { margin: 0; }
 .version-chip {
   display: inline-block; margin: 6px 0 2px; padding: 5px 13px; border-radius: 99px; direction: ltr;
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-weight: 700; font-size: .8rem; color: var(--neon);
@@ -437,12 +449,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 @keyframes vt-in { from { opacity: 0; transform: scale(1.015); filter: blur(5px); } }
 ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
 ::view-transition-old(*), ::view-transition-new(*) { mix-blend-mode: normal; }
-/* The gear grows from the top bar into the big Settings gear, spinning */
-::view-transition-group(gear) { animation-duration: .75s; z-index: 50; }
-::view-transition-new(gear) { animation: gear-spin .75s cubic-bezier(.2, .8, .2, 1) both; }
-::view-transition-old(gear) { animation: gear-fade .4s ease both; }
+/* The gear button gives a short spin when you come back from Settings */
+.gear-ico { display: grid; }
+.gear-ico.back svg { animation: gear-spin .7s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes gear-spin { from { transform: rotate(-240deg); opacity: .2; } }
-@keyframes gear-fade { to { opacity: 0; transform: rotate(120deg); } }
 
 /* Big decorative gear on the Settings page */
 .big-gear {
@@ -450,8 +460,15 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
   color: var(--neon); opacity: .16; pointer-events: none; z-index: 0;
   filter: drop-shadow(0 0 18px color-mix(in srgb, var(--neon) 60%, transparent));
 }
-.big-gear svg { width: 100%; height: 100%; animation: slow-spin 26s linear infinite; }
+.big-gear svg { width: 100%; height: 100%; animation: slow-spin 18s linear infinite; }
 @keyframes slow-spin { to { transform: rotate(360deg); } }
+/* Opening Settings: the big gear grows out of the gear button and spins into place.
+   It is drawn as part of the page, behind the panels, and never in front of them. */
+.big-gear.arrive { animation: gear-arrive .8s cubic-bezier(.2, .8, .2, 1) both; }
+/* Changing the style: one fast extra turn that eases back to the slow spin, still behind the panels */
+.big-gear.boost { animation: gear-boost 1.4s cubic-bezier(.2, .6, .2, 1) both; }
+@keyframes gear-boost { 35% { opacity: .34; } to { rotate: 360deg; } }
+@keyframes gear-arrive { from { translate: var(--gx, 0) var(--gy, 0); scale: .11; rotate: -240deg; opacity: .9; } }
 .settings-wrap { position: relative; }
 .settings-wrap > *:not(.big-gear) { position: relative; z-index: 1; }
 
@@ -558,7 +575,7 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
 [data-theme="glass"] input[type=email], [data-theme="glass"] input[type=number], [data-theme="glass"] input[type=search],
 [data-theme="glass"] select, [data-theme="glass"] textarea { background: rgba(255, 255, 255, 0.65); }
 [data-theme="glass"] select option { background: #fff; }
-[data-theme="glass"] .timeline li::before { background: #fff; }
+[data-theme="glass"] .timeline .t-ico { background: #fff; }
 [data-theme="glass"] .sheet { background: rgba(255, 255, 255, 0.82); }
 [data-theme="glass"] .error-box, [data-theme="glass"] .banner.warn { color: #be123c; }
 
@@ -615,13 +632,13 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
 [data-theme="classic"] .pill, [data-theme="classic"] .hero .eta b, [data-theme="classic"] a:hover { text-shadow: none; }
 [data-theme="classic"] .pill, [data-theme="classic"] .card::before, [data-theme="classic"] .step.done .bar,
 [data-theme="classic"] .btn.primary, [data-theme="classic"] .fab, [data-theme="classic"] .group-title .count,
-[data-theme="classic"] .tag.new, [data-theme="classic"] .timeline li::before, [data-theme="classic"] .version-chip { box-shadow: none; }
+[data-theme="classic"] .tag.new, [data-theme="classic"] .timeline li .t-ico, [data-theme="classic"] .version-chip { box-shadow: none; }
 [data-theme="classic"] .card-event, [data-theme="classic"] .legend dd { color: #3a3d44; }
 [data-theme="classic"] input:not([type]), [data-theme="classic"] input[type=text], [data-theme="classic"] input[type=password],
 [data-theme="classic"] input[type=email], [data-theme="classic"] input[type=number], [data-theme="classic"] input[type=search],
 [data-theme="classic"] select, [data-theme="classic"] textarea { background: #fff; }
 [data-theme="classic"] select option { background: #fff; }
-[data-theme="classic"] .timeline li::before { background: #fff; }
+[data-theme="classic"] .timeline .t-ico { background: #fff; }
 [data-theme="classic"] .sheet { background: #fff; }
 [data-theme="classic"] .error-box, [data-theme="classic"] .banner.warn { color: #b42318; }
 [data-theme="classic"] .banner { background: #f4e6d8; border-color: #ead3bd; }

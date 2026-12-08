@@ -3,6 +3,15 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.9.0 — Every step of the journey gets an icon and a name in your language
+- New: each step in a package's journey has an icon for its phase: label, picked up, warehouse, plane, ship, customs, courier's van, pickup point, home. A text message or an email gets the icon of what it says
+- New: steps are named in your language, in all 15: "Arrived in the destination country", "Released from customs", "Out for delivery". The carrier's own words stay under the name. Wording ParcelHub doesn't recognise is shown as it is
+- Shorter cards in the list. A package that came from an email is called "Order from <shop>" instead of the whole email subject, until you give it a name of your own. The latest step is one short line, without the parcel's number and order numbers
+- A message that says a parcel is waiting for you keeps its own words on the card, with the place and the pickup code
+- Settings starts with just the version and a "Check for updates" button. The update box appears only when there is an update
+- Fixed: when you changed the style, or opened Settings, the big gear jumped in front of the page for a moment and then dropped back behind it. It now stays behind the panels the whole time
+- The gear spins a little faster, and gives one fast turn when you change the style. Opening Settings, it grows out of the gear button
+
 ## 0.8.0 — Delivery text messages from your phone
 - New: the ParcelHub Helper app for Android (test version) passes delivery text messages to ParcelHub. A message that mentions the tracking or order number of one of your packages becomes a step in that package's journey, marked 💬
 - A delivery message with a tracking number ParcelHub doesn't know yet adds that package. Any other message is only listed in Settings, and nothing else is done with it

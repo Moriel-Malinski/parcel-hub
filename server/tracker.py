@@ -4,7 +4,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import db, settings
+from . import db, phases, settings
 from . import statuses as S
 from .detect import guess_carrier, normalize
 from . import carriers, email_tracking
@@ -20,6 +20,17 @@ def get_package(pid: int) -> dict | None:
         pkg["events"] = db.query(
             "SELECT time, description, location, status, carrier FROM events "
             "WHERE package_id = ? ORDER BY COALESCE(time, '') DESC, id DESC", (pid,))
+        for e in pkg["events"]:
+            # for the icon next to the step, and for its name in the reader's language
+            e["kind"] = phases.kind_of(e["description"], e["status"])
+            e["phase"] = phases.phase_of_kind(e["kind"], e["status"])
+        _name_last_step(pkg)
+    return pkg
+
+
+def _name_last_step(pkg: dict) -> dict:
+    """Says what kind of step the latest one is, so a card can name it in the reader's language."""
+    pkg["last_kind"] = phases.kind_of(pkg["last_event"], pkg["status"]) if pkg.get("last_event") else None
     return pkg
 
 
@@ -27,7 +38,7 @@ def list_packages(include_archived: bool = False) -> list[dict]:
     sql = "SELECT * FROM packages"
     if not include_archived:
         sql += " WHERE archived = 0"
-    return db.query(sql + " ORDER BY COALESCE(last_event_time, created_at) DESC")
+    return [_name_last_step(p) for p in db.query(sql + " ORDER BY COALESCE(last_event_time, created_at) DESC")]
 
 
 def add_package(number: str, title: str | None = None, store: str | None = None,

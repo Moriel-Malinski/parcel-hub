@@ -204,7 +204,58 @@
     return a && b && a !== b ? `${a} – ${b}` : a || b;
   }
   const daysSince = (iso) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso)) / 86400000)) : null);
-  const displayName = (p) => p.title || p.store || p.tracking_number;
+  // A shorter form of a long email subject or message, for the list: without the parcel's own number, order
+  // numbers and other long numbers, and without brackets that hold one. A short number stays (it may be the
+  // code for picking the parcel up), and so does a date.
+  const NUM_LABEL = String.raw`(?:(?:\b(?:[Nn]umber|[Nn]o\.?|[Nn]r\.?|ID)|#|№|מספר|מס'|номер|رقم)[\s:]*)?`;
+  const NUMBERISH = new RegExp(NUM_LABEL + String.raw`(#?\b(?:[A-Z]{1,4}-?)?\d+(?:-\d+)*[A-Z]{0,2}\b` +
+    String.raw`|\b(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z0-9]{10,}\b)`, "g");
+  const longNumber = (n) => !/^\d{1,4}-\d{1,2}-\d{1,4}$/.test(n) && n.replace(/\D/g, "").length >= 8;
+  const hasLongNumber = (text) => [...text.matchAll(NUMBERISH)].some((m) => longNumber(m[1]));
+  const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const tidy = (s, ownNumber) => {
+    let text = (s || "").replace(/[(\[（]([^)\]）]*)[)\]）]/g, (all, inner) =>
+      (hasLongNumber(inner) || (ownNumber && inner.includes(ownNumber)) ? " " : all));
+    if (ownNumber) text = text.replace(new RegExp(NUM_LABEL + reEsc(ownNumber), "g"), " ");
+    return text.replace(NUMBERISH, (all, n) => (longNumber(n) ? " " : all))
+      .replace(/\s{2,}/g, " ").replace(/\s+([.,:;!?])/g, "$1").replace(/[\s:,;–-]+$/, "").trim();
+  };
+  // A package that came from an email is first named after the email's subject. That is long, so the
+  // app shows "Order from <shop>" until you give the package a name of your own.
+  const namedByEmail = (p) => !!(p.title && p.email_subject && p.email_subject.startsWith(p.title));
+  const displayName = (p) => {
+    if (p.title && !namedByEmail(p)) return p.title;
+    if (p.store && (p.title || p.source === "gmail")) return T("order_from", { s: p.store });
+    return p.store || tidy(p.title || p.email_subject, p.tracking_number) || p.tracking_number;
+  };
+
+  // The name of a step in the reader's language, from its kind (server/phases.py). "" when a kind has no name.
+  const KIND_KEY = { label: "st_info_received", customs: "st_customs", out_for_delivery: "st_out_for_delivery",
+    transit: "st_in_transit", pickup_point: "st_ready_for_pickup", home: "st_delivered", problem: "st_exception" };
+  const kindName = (kind) => (!kind || kind === "other" ? "" : T(KIND_KEY[kind] || "ev_" + kind));
+  // Is the wording already in the reader's language? Told by its letters; for English, by having only Latin letters.
+  const SCRIPT = { he: /[\u0590-\u05FF]/, ar: /[\u0600-\u06FF]/, ru: /[\u0400-\u04FF]/, uk: /[\u0400-\u04FF]/,
+    hi: /[\u0900-\u097F]/, zh: /[\u4E00-\u9FFF]/, ja: /[\u3040-\u30FF\u4E00-\u9FFF]/, ko: /[\uAC00-\uD7AF]/ };
+  const inMyLanguage = (text) => (state.lang === "en" ? !/[\u0250-\u1FFF\u2C00-\uD7FF\uF900-\uFDFF]/.test(text)
+    : SCRIPT[state.lang] ? SCRIPT[state.lang].test(text) : false);
+  const fromMessage = (text) => /^(?:\u{1F4AC}|\u2709)/u.test(text);   // a text message (speech balloon) or an email (envelope)
+  const wordy = (text) => text.length > 40 || text.trim().split(/\s+/).length > 5;
+  // What to show for a step. On a package's page: the carrier's own words when they are in the reader's
+  // language, otherwise the step's name in the reader's language with those words under it; a message or an
+  // email always goes under the step's name. In the list (brief) only one line fits, so a long sentence gives
+  // way to the step's name too. Two kinds of words stay even there: a message that a parcel is waiting for
+  // you (it holds the place and the code) and what went wrong.
+  function stepText(description, kind, brief = false) {
+    const text = description || "", name = kindName(kind), mine = inMyLanguage(text), told = fromMessage(text);
+    let asIs;
+    if (!name) asIs = true;
+    else if (!text.trim()) asIs = false;
+    else if (kind === "message" || kind === "email") asIs = brief || mine;
+    else if (brief && kind === "pickup_point" && told) asIs = true;
+    else if (brief && kind === "problem" && mine) asIs = true;
+    else asIs = mine && !told && !(brief && wordy(text));
+    return asIs ? { main: text, sub: "" } : { main: name, sub: text };
+  }
 
   const ICON = {
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>',
@@ -242,11 +293,19 @@
   // A newly opened screen starts at the top; the two lists come back where you left them.
   const scrollPos = {};
   let shownHash = null;
+  let arrivedFrom = null;  // the screen we just left; null when the same screen is only drawn again
+  let gearFrom = null;     // where the gear button was on the screen when Settings was opened from it
   async function render() {
     applyLang();
     const h = location.hash || "#/";
     const moved = shownHash !== h;
     if (moved && shownHash !== null) scrollPos[shownHash] = window.scrollY;
+    arrivedFrom = moved ? shownHash : null;
+    gearFrom = null;
+    if (moved && h === "#/settings") {
+      const r = $app.querySelector(".gear-ico")?.getBoundingClientRect();
+      if (r && r.width) gearFrom = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }
     shownHash = h;
     try {
       await renderScreen(h);
@@ -338,13 +397,35 @@
       exception: svg('<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/>'),
     };
   })();
+  // An icon for the phase of each step in a package's journey: warehouse, plane, customs, van, home...
+  // The server says which phase a step is (server/phases.py).
+  const PHASE_ICON = (() => {
+    const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    return {
+      label: ST_ICON.info_received,
+      pickup: svg('<path d="M4 8.5 12 4.5l8 4v8l-8 4-8-4z"/><path d="M4 8.5l8 4 8-4M12 12.5v8"/>'),
+      warehouse: svg('<path d="M3 20.5V9l9-5 9 5v11.5"/><path d="M7.5 20.5v-8h9v8M7.5 16.5h9"/>'),
+      plane: svg('<path transform="rotate(45 12 12)" d="M12 2.5c.9 0 1.5 1.3 1.5 3v3.8l7 4.2v2l-7-2.2v4l2 1.5v1.5L12 19.5l-3.5.8v-1.5l2-1.5v-4l-7 2.2v-2l7-4.2V5.5c0-1.7.6-3 1.5-3z"/>'),
+      ship: svg('<path d="M3 15.5h18l-2 4.5H5z"/><path d="M6 15.5v-4h12v4M9.5 11.5v-4h5v4M12 7.5v-3"/>'),
+      customs: ST_ICON.customs,
+      truck: ST_ICON.in_transit,
+      pickup_point: ST_ICON.ready_for_pickup,
+      home: svg('<path d="M3.5 11.5 12 4.5l8.5 7"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M10 20v-5.5h4V20"/>'),
+      problem: ST_ICON.exception,
+      message: svg('<path d="M4 5h16v11H10l-4.5 4v-4H4z"/>'),
+      email: svg('<path d="M3.5 6h17v12h-17z"/><path d="M3.5 7l8.5 6 8.5-6"/>'),
+      other: svg('<circle cx="12" cy="12" r="3.2"/>'),
+    };
+  })();
   const PARCEL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 3 6.5v11L12 22l9-4.5v-11zM12 4.2l6.4 3.2L12 10.6 5.6 7.4z" opacity=".95"/></svg>';
   const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>';
 
   function card(p, i = 0) {
     const stuckDays = p.status !== "delivered" && p.last_event_time ? daysSince(p.last_event_time) : null;
     const eta = p.status !== "delivered" ? etaText(p) : "";
-    const meta = [p.store && p.store !== displayName(p) ? p.store : null, p.carrier].filter(Boolean).join(" · ");
+    const name = displayName(p);
+    const meta = [p.store && !name.includes(p.store) ? p.store : null, p.carrier].filter(Boolean).join(" · ");
+    const last = p.last_event ? stepText(tidy(p.last_event, p.tracking_number), p.last_kind, true).main : "";
     const pct = Math.round(((STEP_OF[p.status] ?? 0) / 5) * 100);
     return `
       <div class="card-wrap" style="--dir:${i % 2 ? -1 : 1}" data-id="${p.id}">
@@ -352,13 +433,13 @@
       <a class="card s-${esc(p.status)}" href="#/p/${p.id}" data-pid="${p.id}" style="${p.id === state.vtPkg ? `view-transition-name:pkg-${p.id}` : ""}">
         <div class="card-head">
           <span class="st-ico ico-${esc(p.status)}" aria-hidden="true">${ST_ICON[p.status] || ST_ICON.pending}</span>
-          <div class="card-title">${esc(displayName(p))}
+          <div class="card-title"><span class="card-name">${esc(name)}</span>
             ${meta ? `<div class="card-meta">${esc(meta)}</div>` : ""}
           </div>
           ${statusPill(p.status)}
         </div>
         <div class="card-num mono">${esc(p.tracking_number)}</div>
-        ${p.last_event ? `<div class="card-event"><span class="grow">${esc(p.last_event)}${p.last_location ? ` <span class="muted">· ${esc(p.last_location)}</span>` : ""}</span><span class="when">${esc(rel(p.last_event_time))}</span></div>` : ""}
+        ${last ? `<div class="card-event"><span class="grow own-dir">${esc(last)}${p.last_location ? ` <span class="muted">· ${esc(p.last_location)}</span>` : ""}</span><span class="when">${esc(rel(p.last_event_time))}</span></div>` : ""}
         <div class="card-foot">
           ${p.unseen_change ? `<span class="tag new">${esc(T("new_update"))}</span>` : ""}
           ${eta ? `<span class="tag">${esc(T("expected"))}: ${esc(eta)}</span>` : ""}
@@ -382,7 +463,7 @@
 
     const right = archived ? "" : `
       <button class="icon-btn" id="refreshBtn" aria-label="${esc(T("refresh_all"))}">${ICON.refresh}</button>
-      <a class="icon-btn" href="#/settings" aria-label="${esc(T("settings"))}"><span class="gear-ico" style="view-transition-name:gear;display:grid">${ICON.gear}</span></a>
+      <a class="icon-btn" href="#/settings" aria-label="${esc(T("settings"))}"><span class="gear-ico${arrivedFrom === "#/settings" ? " back" : ""}">${ICON.gear}</span></a>
       <button class="icon-btn" id="menuBtn" aria-label="${esc(T("menu"))}">${ICON.menu}</button>`;
 
     $app.innerHTML = `
@@ -442,7 +523,7 @@
     const list = document.getElementById("list");
     const q = state.q.trim().toLowerCase();
     const items = state.packages.filter((p) =>
-      !q || [p.title, p.store, p.tracking_number, p.carrier, p.last_event].some((v) => (v || "").toLowerCase().includes(q)));
+      !q || [displayName(p), p.title, p.store, p.tracking_number, p.carrier, p.last_event].some((v) => (v || "").toLowerCase().includes(q)));
 
     if (!items.length) {
       list.innerHTML = `<div class="empty"><img src="/icon.svg" alt=""><h2>${esc(T("empty_title"))}</h2><p>${esc(T("empty_hint"))}</p>
@@ -479,11 +560,11 @@
       if (!open) { box.classList.remove("open"); setTimeout(() => (box.hidden = true), 250); return; }
       const id = b.dataset.peek;
       if (!peekCache[id]) {
-        try { peekCache[id] = (await api(`/api/packages/${id}`)).package.events.slice(0, 4); } catch { peekCache[id] = []; }
+        try { const pkg = (await api(`/api/packages/${id}`)).package; peekCache[id] = pkg.events.slice(0, 4).map((x) => ({ ...x, number: pkg.tracking_number })); } catch { peekCache[id] = []; }
       }
       const ev = peekCache[id];
       box.innerHTML = ev.length ? `<ol class="peek-list">${ev.map((x, k) => `
-        <li class="s-${esc(x.status || "pending")}" style="--k:${k}"><span class="own-dir">${esc(x.description)}</span>
+        <li class="s-${esc(x.status || "pending")}" style="--k:${k}"><span class="own-dir">${esc(stepText(tidy(x.description, x.number), x.kind, true).main)}</span>
           <small>${esc(fmtDateTime(x.time))}${x.location ? " · " + esc(x.location) : ""}</small></li>`).join("")}</ol>`
         : `<p class="muted small">${esc(T("no_events"))}</p>`;
       box.hidden = false;
@@ -629,7 +710,8 @@
           <h3>${esc(T("timeline"))}</h3>
           ${p.events.length ? `<ol class="timeline">${p.events.map((e) => `
             <li class="s-${esc(e.status || p.status)}">
-              <div class="own-dir">${esc(e.description)}</div>
+              <span class="t-ico" aria-hidden="true">${PHASE_ICON[e.phase] || PHASE_ICON.other}</span>
+              ${((st) => `<div class="own-dir">${esc(st.main)}</div>${st.sub ? `<div class="t-orig own-dir">${esc(st.sub)}</div>` : ""}`)(stepText(e.description, e.kind))}
               <div class="t-meta">${esc(fmtDateTime(e.time))}${e.location ? " · " + esc(e.location) : ""}${e.carrier ? " · " + esc(e.carrier) : ""}</div>
             </li>`).join("")}</ol>` : `<p class="muted">${esc(T("no_events"))}</p>`}
         </section>
@@ -648,7 +730,7 @@
 
         <section class="panel">
           <div id="editBox" hidden>
-            <label class="field"><span>${esc(T("name"))}</span><input id="eTitle" type="text" value="${esc(p.title || "")}"></label>
+            <label class="field"><span>${esc(T("name"))}</span><input id="eTitle" type="text" value="${esc(namedByEmail(p) ? "" : p.title || "")}" placeholder="${esc(displayName(p))}"></label>
             <label class="field"><span>${esc(T("store"))}</span><input id="eStore" type="text" value="${esc(p.store || "")}"></label>
             <div class="row"><button class="btn primary" id="eSave">${esc(T("save"))}</button><button class="btn" id="eCancel">${esc(T("cancel"))}</button></div>
             <hr>
@@ -680,7 +762,7 @@
     document.getElementById("editBtn").onclick = () => { box.hidden = false; document.getElementById("eTitle").focus(); };
     document.getElementById("eCancel").onclick = () => (box.hidden = true);
     document.getElementById("eSave").onclick = async () => {
-      await api(`/api/packages/${id}`, { method: "PATCH", body: { title: document.getElementById("eTitle").value, store: document.getElementById("eStore").value } });
+      await api(`/api/packages/${id}`, { method: "PATCH", body: { title: document.getElementById("eTitle").value.trim() || (namedByEmail(p) ? p.title : ""), store: document.getElementById("eStore").value } });
       toast(T("saved")); renderDetail(id);
     };
     document.getElementById("archBtn").onclick = async () => {
@@ -757,14 +839,13 @@
 
     $app.innerHTML = `
       <div class="wrap settings-wrap">
-        <div class="big-gear" style="view-transition-name:gear" aria-hidden="true">${ICON.gear}</div>
+        <div class="big-gear" aria-hidden="true">${ICON.gear}</div>
         ${topBar(T("settings"), { back: true })}
-        <div class="version-chip">ParcelHub v${esc(state.version || "?")}</div>
-        <section class="panel" id="updatePanel">
-          <div class="row"><b class="grow">🔄 ${esc(T("check_updates"))}</b>
-            <button class="btn small" id="updCheck">${esc(T("check_updates"))}</button></div>
-          <div id="updBody" class="small" style="margin-top:8px"></div>
-        </section>
+        <div class="row settings-top">
+          <div class="version-chip">ParcelHub v${esc(state.version || "?")}</div>
+          <button class="btn small" id="updCheck">🔄 ${esc(T("check_updates"))}</button>
+        </div>
+        <div id="updBody"></div>
 
         <section class="panel">
           <h3>✨ ${esc(T("appearance"))}</h3>
@@ -860,6 +941,16 @@
       </div>`;
     wireBack();
 
+    // Opened from the gear button: the big gear grows out of that spot and spins into place.
+    // It is an ordinary part of the page, so it stays behind the panels the whole time.
+    const bigGear = $app.querySelector(".big-gear");
+    if (bigGear && gearFrom && motionOn()) {
+      const r = bigGear.getBoundingClientRect();
+      bigGear.style.setProperty("--gx", `${Math.round(gearFrom.x - (r.left + r.width / 2))}px`);
+      bigGear.style.setProperty("--gy", `${Math.round(gearFrom.y - (r.top + window.scrollY + r.height / 2))}px`);
+      bigGear.classList.add("arrive");
+    }
+
     document.getElementById("provider").value = s.provider || "auto";
     $app.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => {
       const t = b.dataset.themePick;
@@ -867,6 +958,8 @@
       const swap = () => {
         applyTheme(t);
         $app.querySelectorAll(".theme-opt").forEach((o) => o.classList.toggle("sel", o === b));
+        const g = $app.querySelector(".big-gear");  // one fast turn; it stays behind the panels
+        if (g && motionOn()) { g.classList.remove("arrive", "boost"); void g.offsetWidth; g.classList.add("boost"); }
       };
       if (motionOn() && document.startViewTransition) document.startViewTransition(swap); else swap();
     }));
@@ -953,20 +1046,26 @@
     }).catch(() => {});
   }
 
+  // The top of Settings shows only the version and a button. A panel appears when there is an update;
+  // pressing the button when there is none answers with a short note at the bottom of the screen.
   async function drawUpdate(force) {
-    const box = document.getElementById("updBody");
+    const box = document.getElementById("updBody"), btn = document.getElementById("updCheck");
     if (!box) return;
     let u;
-    try { u = await api(`/api/update${force ? "?force=true" : ""}`); } catch (e) { box.textContent = e.message; return; }
-    if (u.error && !u.latest) { box.innerHTML = `<span class="error-box">${esc(u.error)}</span>`; return; }
-    if (!u.available) { box.innerHTML = `<span class="muted">✓ ${esc(T("up_to_date"))} (v${esc(u.current)})</span>`; return; }
-    box.innerHTML = `
+    if (force && btn) btn.disabled = true;
+    try { u = await api(`/api/update${force ? "?force=true" : ""}`); }
+    catch (e) { if (force) toast(e.message); return; }
+    finally { if (btn) btn.disabled = false; }
+    if (u.error && !u.latest) { box.innerHTML = ""; if (force) toast(u.error); return; }
+    if (!u.available) { box.innerHTML = ""; if (force) toast(`✓ ${T("up_to_date")} (v${u.current})`); return; }
+    box.innerHTML = `<section class="panel small">
       <div class="ok-box" style="color:var(--accent);background:var(--accent-soft)">${esc(T("update_available", { v: u.latest }))}</div>
       ${u.notes && u.notes.length ? `<b>${esc(T("whats_new"))}</b>${u.notes.map((n) => `
         <div style="margin-top:6px"><span class="mono">v${esc(n.version)}</span> ${esc(n.title)}
           <ul class="howto" style="margin:4px 0">${n.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>`).join("")}` : ""}
       ${u.allowed ? `<button class="btn primary" id="updApply">⬇ ${esc(T("update_now"))}</button>`
-                  : `<p class="muted">${esc(T("update_off"))}</p>`}`;
+                  : `<p class="muted">${esc(T("update_off"))}</p>`}
+    </section>`;
     const b = document.getElementById("updApply");
     if (b) b.onclick = () => runUpdate(u.latest);
   }
