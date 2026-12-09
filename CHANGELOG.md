@@ -3,6 +3,11 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.11.0 — Pull an order down to close it
+- On a phone, an open order closes with one hand: at the top of its page, pull down and let go. The page follows your finger and goes back into its card on the list. A quick flick down does the same
+- Pull only a little and it springs back. Anywhere else on the page the same drag scrolls as before, and the Back button is still there
+- A small handle at the top of an open order shows that it can be pulled
+
 ## 0.10.0 — Day and night, by your own clock
 - New: a light look by day and a dark one at night. Each phone or computer goes by its own clock, so it is right wherever you are. Day starts at 07:00 and night at 19:00, until you change the hours
 - Choose the look for each half of the day in Settings → Appearance: tap Day or Night, then a look. The half you tap is shown on the screen while you choose

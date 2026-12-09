@@ -283,6 +283,25 @@ input:focus, select:focus, textarea:focus, .search:focus {
   background: radial-gradient(circle, color-mix(in srgb, var(--c) 25%, transparent), transparent 70%); pointer-events: none;
 }
 .hero h1 { font-size: 1.5rem; margin: 12px 0 4px; line-height: 1.2; overflow-wrap: anywhere; font-weight: 800; }
+/* Pull down to close: on a touch screen the package's page follows the finger (wirePullToClose in app.js). */
+html.on-package { overscroll-behavior-y: contain; }  /* the browser's own pull-to-refresh would take the drag */
+.grab { display: none; }
+@media (pointer: coarse) {
+  .hero .grab { display: block; width: 38px; height: 4px; margin: -8px auto 10px; border-radius: 99px; background: var(--station); opacity: .75; }
+}
+.wrap.pulling, .wrap.settling { transform-origin: 50% 0; }
+.wrap.pulling { will-change: transform; }
+.wrap.settling { transition: transform .32s cubic-bezier(.2, .9, .25, 1.2); }
+.wrap.pulling .top::before { opacity: 0; }  /* the top bar's tint would show as a band while the page is away from the edges */
+.pull-mark {
+  position: fixed; z-index: 6; top: calc(env(safe-area-inset-top) + 10px); left: 50%; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; opacity: 0; pointer-events: none; transform: translate(-50%, 0) scale(.6);
+  color: var(--muted); background: var(--glass-strong); border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: background .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.pull-mark svg { width: 20px; height: 20px; }
+.pull-mark.armed { color: var(--bg); background: var(--neon); border-color: var(--neon); box-shadow: 0 0 22px color-mix(in srgb, var(--neon) 60%, transparent); }
 .hero .eta { font-size: 1rem; margin-top: 14px; color: var(--muted); }
 .hero .eta b { color: var(--text); text-shadow: 0 0 14px rgba(34, 230, 255, 0.6); font-size: 1.1rem; }
 

@@ -344,6 +344,7 @@
       if (r && r.width) gearFrom = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     }
     shownHash = h;
+    document.documentElement.classList.toggle("on-package", h.startsWith("#/p/"));  // see wirePullToClose
     // Leaving Settings ends the preview of the other half of the day. This runs inside the screen
     // change's animation, so the look changes together with the screen.
     onLookTick = null;
@@ -420,8 +421,79 @@
         <div class="spacer"></div>${right}
       </div></header>`;
   }
+  const goBack = () => (history.length > 1 ? history.back() : route("#/"));
   function wireBack() {
-    $app.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => (history.length > 1 ? history.back() : route("#/"))));
+    $app.querySelectorAll("[data-back]").forEach((b) => (b.onclick = goBack));
+  }
+
+  // Pull down to close. At the top of a package's page, a finger dragged down takes the page with
+  // it. Let go far enough, or flick, and the page goes back into its card on the list; let go
+  // sooner and it springs back. Anywhere else the same drag is an ordinary scroll.
+  const PULL_CLOSE = 120;  // how far the finger travels before letting go closes the page (px)
+  function wirePullToClose(page) {
+    const mark = document.createElement("div");
+    mark.className = "pull-mark";
+    mark.setAttribute("aria-hidden", "true");
+    mark.innerHTML = CHEVRON;
+    $app.appendChild(mark);
+    let finger = null, x0 = 0, y0 = 0, dy = 0, pulling = false, armed = false, speed = 0, lastY = 0, lastT = 0;
+
+    page.addEventListener("touchstart", (e) => {
+      finger = null;
+      if (e.touches.length !== 1 || window.scrollY > 0 || e.target.closest("input, textarea, select")) return;
+      const t = e.touches[0];
+      finger = t.identifier; x0 = t.clientX; y0 = lastY = t.clientY; lastT = e.timeStamp;
+      dy = 0; speed = 0; pulling = false; armed = false;
+    }, { passive: true });
+
+    page.addEventListener("touchmove", (e) => {
+      if (finger === null) return;
+      const t = [...e.touches].find((x) => x.identifier === finger);
+      if (!t || e.touches.length > 1) return end(true);
+      const mx = t.clientX - x0, my = t.clientY - y0;
+      if (!pulling) {
+        // The first move decides, because the browser has to be told at once that this drag is taken:
+        // downwards, and more down than sideways, is a pull. Anything else stays the browser's.
+        if (my <= 0 || my < Math.abs(mx) * 0.6 || window.scrollY > 0) { finger = null; return; }
+        pulling = true;
+        page.classList.remove("settling");
+        page.classList.add("pulling");
+      }
+      if (e.cancelable) e.preventDefault();
+      dy = Math.max(0, my);
+      const dt = Math.max(1, e.timeStamp - lastT);
+      speed = 0.6 * ((t.clientY - lastY) / dt) + 0.4 * speed;  // px per millisecond, downwards
+      lastY = t.clientY; lastT = e.timeStamp;
+      const near = Math.min(1, dy / PULL_CLOSE);
+      page.style.transform = `translate3d(0, ${Math.round(dy * 0.6)}px, 0) scale(${(1 - Math.min(1, dy / 360) * 0.1).toFixed(3)})`;
+      mark.style.opacity = near.toFixed(2);
+      mark.style.transform = `translate(-50%, ${Math.round(Math.min(dy, 220) * 0.22)}px) scale(${(0.6 + 0.4 * near).toFixed(2)})`;
+      if ((dy >= PULL_CLOSE) !== armed) {
+        armed = !armed;
+        mark.classList.toggle("armed", armed);
+        if (armed && navigator.vibrate) try { navigator.vibrate(8); } catch { /* not allowed: no matter */ }
+      }
+    }, { passive: false });
+
+    function end(cancelled) {
+      if (finger === null) return;
+      finger = null;
+      if (!pulling) return;
+      pulling = false;
+      if (!cancelled && (dy >= PULL_CLOSE || (speed > 0.55 && dy > 36))) {
+        mark.remove();
+        goBack();  // the page stays where it was let go; the screen change takes it from there into its card
+        return;
+      }
+      page.classList.remove("pulling");
+      page.classList.add("settling");
+      page.style.transform = "";
+      mark.style.opacity = 0;
+      mark.classList.remove("armed");
+      setTimeout(() => page.classList.remove("settling"), 340);
+    }
+    page.addEventListener("touchend", () => end(false));
+    page.addEventListener("touchcancel", () => end(true));
   }
 
   // Small animated icon per status.
@@ -737,6 +809,7 @@
       <div class="wrap s-${esc(p.status)}">
         ${topBar(T("back"), { back: true })}
         <section class="panel hero" style="view-transition-name:pkg-${p.id}">
+          <span class="grab" aria-hidden="true"></span>
           ${statusPill(p.status)}
           <h1>${esc(displayName(p))}</h1>
           <div class="muted mono">${esc(p.tracking_number)}</div>
@@ -787,6 +860,7 @@
         </section>
       </div>`;
     wireBack();
+    wirePullToClose($app.querySelector(".wrap"));
 
     document.getElementById("copyBtn").onclick = async () => {
       try { await navigator.clipboard.writeText(p.tracking_number); toast(T("copied")); }
