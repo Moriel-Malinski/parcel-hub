@@ -123,12 +123,18 @@
     enhance();
   }
 
+  // The top bar shrinks once the page is scrolled a little, and grows back only near the very top. The space
+  // between the two marks keeps a page that rests at the edge from switching the bar back and forth.
+  // (The page's height does not change when the bar shrinks: see ".top-gap" in style.css.)
+  const SHRINK_AT = 14, GROW_AT = 4;
+  const sizeTop = (top) => top.classList.toggle("scrolled", window.scrollY > (top.classList.contains("scrolled") ? GROW_AT : SHRINK_AT));
+
   // After each screen is drawn: shrinking top bar, scroll reveal (fallback), 3D tilt.
   let revealObs = null, topObs = null;
   function enhance() {
     const top = $app.querySelector(".top");
     if (top) {
-      top.classList.toggle("scrolled", window.scrollY > 8);
+      sizeTop(top);
       topObs?.disconnect();
       if ("ResizeObserver" in window) {
         topObs = new ResizeObserver(() => document.documentElement.style.setProperty("--top-h", `${top.offsetHeight}px`));
@@ -158,7 +164,7 @@
   }
   window.addEventListener("scroll", () => {
     const top = $app.querySelector(".top");
-    if (top) top.classList.toggle("scrolled", window.scrollY > 8);
+    if (top) sizeTop(top);
   }, { passive: true });
   // Light ripple where you press a button.
   document.addEventListener("pointerdown", (e) => {
@@ -465,7 +471,7 @@
         ${back ? `<button class="icon-btn" data-back aria-label="${esc(T("back"))}" style="${isRTL() ? "transform:scaleX(-1)" : ""}">${ICON.back}</button>` : ""}
         <div class="brand">${back ? "" : '<img src="/icon.svg" alt="">'}<span>${esc(title)}</span></div>
         <div class="spacer"></div>${right}
-      </div></header>`;
+      </div></header><div class="top-gap" aria-hidden="true"></div>`;
   }
   const goBack = () => (history.length > 1 ? history.back() : route("#/"));
   function wireBack() {

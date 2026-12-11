@@ -534,9 +534,14 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 }
 @keyframes ripple { to { transform: translate(-50%, -50%) scale(28); opacity: 0; } }
 
-/* Top bar shrinks once you scroll */
+/* Top bar shrinks once you scroll. What the bar loses in height, the gap under it gains at the same pace, so the
+   page keeps its height. Without the gap, a page only a few pixels taller than the screen had nowhere left to
+   scroll once the bar was small: it sprang back, the bar grew, the page could scroll again, and the bar
+   flickered without end. The gap's 10px are the bar's two paddings (12px and 10px) less the 6px each one keeps. */
 .top { transition: padding .25s ease; border-bottom: 1px solid transparent; }
 .top.scrolled { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; }
+.top-gap { height: 0; transition: height .25s ease; }
+.top.scrolled + .top-gap { height: 10px; }
 .top.scrolled::before { border-bottom-color: color-mix(in srgb, var(--neon) 18%, transparent); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
 .top .brand img, .top .brand { transition: all .25s ease; }
 .top.scrolled .brand { font-size: 1.1rem; }
