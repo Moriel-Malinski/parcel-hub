@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import logging
+import re
 import secrets
 import sys
 import time
@@ -15,7 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, db, gmail, inbox, netinfo, settings, tracker, updater
+from . import __version__, db, gmail, inbox, netinfo, payments, settings, tracker, updater
 from .detect import find_tracking_numbers
 from . import carriers as carrier_registry
 from .providers import get_provider
@@ -151,7 +152,9 @@ class PasswordIn(BaseModel):
 @app.get("/api/status")
 def status(request: Request):
     return {"version": __version__, "setup_needed": setup_needed(), "logged_in": _logged_in(request),
-            "language": settings.get("language")}
+            "language": settings.get("language"),
+            # The app tells its time zone once; this asks for it again after a move to a new server.
+            "needs_timezone": not settings.get("timezone")}
 
 
 @app.post("/api/setup")
@@ -229,7 +232,7 @@ def packages(archived: bool = False):
     if archived:
         items = [p for p in items if p["archived"]]
     return {"packages": items, "last_refresh": db.kv_get("last_refresh"),
-            "provider": get_provider().name}
+            "provider": get_provider().name, "asked_elsewhere": inbox.asked_elsewhere()}
 
 
 @app.post("/api/packages")
@@ -275,6 +278,28 @@ def delete(pid: int):
     return {"ok": True}
 
 
+class PaidIn(BaseModel):
+    paid: bool = True
+
+
+@app.post("/api/packages/{pid}/paid")
+def paid(pid: int, body: PaidIn):
+    """ "I've paid" on a package that was asked for tax or a fee, or taking that back."""
+    if not tracker.get_package(pid):
+        raise HTTPException(404, "Not found")
+    tracker.mark_paid(pid, body.paid)
+    return {"package": tracker.get_package(pid)}
+
+
+@app.delete("/api/packages/{pid}/payment")
+def forget_payment(pid: int):
+    """Take a request to pay out of a package's journey ("this is a scam")."""
+    if not tracker.get_package(pid):
+        raise HTTPException(404, "Not found")
+    tracker.forget_request(pid)
+    return {"package": tracker.get_package(pid)}
+
+
 @app.post("/api/packages/{pid}/refresh")
 def refresh_one(pid: int):
     res = tracker.refresh([pid])
@@ -294,6 +319,8 @@ def get_settings():
     data["active_provider"] = get_provider().name
     data["last_gmail_scan"] = db.kv_get("last_gmail_scan")
     data["last_gmail_error"] = db.kv_get("last_gmail_error")
+    data["countries"] = payments.COUNTRIES   # the countries whose post office is on the list (payees.py)
+    data["country_guess"] = settings.guess_home()   # what "automatic" comes to, for showing it beside the choice
     return data
 
 
@@ -301,7 +328,7 @@ def get_settings():
 def put_settings(body: dict, request: Request):
     _cookie_only(request)
     allowed = {"provider", "seventeentrack_key", "ship24_key", "gmail_address", "gmail_app_password",
-               "gmail_scan_days", "gmail_auto_scan", "refresh_hours", "language"}
+               "gmail_scan_days", "gmail_auto_scan", "refresh_hours", "language", "country", "timezone", "utc_offset"}
     changes = {}
     for k, v in body.items():
         if k not in allowed:
@@ -314,6 +341,17 @@ def put_settings(body: dict, request: Request):
             v = max(1, min(int(v), 365 if k == "gmail_scan_days" else 48))
         if k == "provider" and v not in ("auto", "17track", "ship24", "demo"):
             raise HTTPException(400, "Unknown provider")
+        if k == "country":
+            v = str(v or "").upper()
+            if v and not re.fullmatch(r"[A-Z]{2}", v):
+                raise HTTPException(400, "Unknown country")
+        if k == "timezone":      # "Asia/Jerusalem", as the browser names it
+            v = str(v or "")
+            if v and not re.fullmatch(r"[A-Za-z0-9_+\-]{1,32}(?:/[A-Za-z0-9_+\-]{1,32}){0,2}", v):
+                raise HTTPException(400, "Unknown time zone")
+        if k == "utc_offset":    # minutes east of UTC
+            if isinstance(v, bool) or not isinstance(v, int) or not -14 * 60 <= v <= 14 * 60:
+                raise HTTPException(400, "Unknown time zone")
         changes[k] = v
     if "gmail_address" in changes and changes["gmail_address"] == "":
         changes["gmail_app_password"] = ""

@@ -4,7 +4,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import db, phases, settings
+from . import db, payments, phases, settings
 from . import statuses as S
 from .detect import guess_carrier, normalize
 from . import carriers, email_tracking
@@ -20,22 +20,27 @@ def get_package(pid: int) -> dict | None:
         pkg["events"] = db.query(
             "SELECT time, description, location, status, carrier FROM events "
             "WHERE package_id = ? ORDER BY COALESCE(time, '') DESC, id DESC", (pid,))
+        home = settings.homes(pkg["dest_country"])
         for e in pkg["events"]:
             # for the icon next to the step, and for its name in the reader's language
-            e["kind"] = phases.kind_of(e["description"], e["status"])
+            e["kind"] = phases.kind_of(e["description"], e["status"], home)
             e["phase"] = phases.phase_of_kind(e["kind"], e["status"])
         # The order is at least as old as the first email about it: the confirmation often comes
         # days before the email that brings the tracking number, which is the one that adds the package.
         mails = [e["time"] for e in pkg["events"] if e["time"] and (e["description"] or "").startswith("✉")]
         if mails and (not pkg["order_date"] or min(mails)[:10] < pkg["order_date"]):
             pkg["order_date"] = min(mails)[:10]
-        _name_last_step(pkg)
+        _name_last_step(pkg, home)
+        # Out of customs the status is "on the way" again. The progress line should not go back for that.
+        pkg["past_customs"] = any(e["status"] == S.CUSTOMS or e["kind"] == phases.CUSTOMS_DONE for e in pkg["events"])
+        # Tax or a fee that was asked for, with ParcelHub's reading of the request (see payments.py).
+        pkg["payment"] = payments.summary(pkg["events"], carrier=pkg["carrier"], delivered_at=pkg["delivered_at"], country=home)
     return pkg
 
 
-def _name_last_step(pkg: dict) -> dict:
+def _name_last_step(pkg: dict, home: tuple) -> dict:
     """Says what kind of step the latest one is, so a card can name it in the reader's language."""
-    pkg["last_kind"] = phases.kind_of(pkg["last_event"], pkg["status"]) if pkg.get("last_event") else None
+    pkg["last_kind"] = phases.kind_of(pkg["last_event"], pkg["status"], home) if pkg.get("last_event") else None
     return pkg
 
 
@@ -43,7 +48,68 @@ def list_packages(include_archived: bool = False) -> list[dict]:
     sql = "SELECT * FROM packages"
     if not include_archived:
         sql += " WHERE archived = 0"
-    return [_name_last_step(p) for p in db.query(sql + " ORDER BY COALESCE(last_event_time, created_at) DESC")]
+    items = db.query(sql + " ORDER BY COALESCE(last_event_time, created_at) DESC")
+    # Where each parcel is received: its own destination, then the reader's country (asked for once).
+    base = settings.homes()
+    where = {p["id"]: settings.homes(p["dest_country"], base) for p in items}
+    # For the cards: is tax or a fee waiting to be paid, how much, and does the request look honest.
+    steps = _money_steps(where)
+    been = {e["package_id"] for e in db.query("SELECT DISTINCT package_id FROM events WHERE status = ?", (S.CUSTOMS,))}
+    for p in items:
+        _name_last_step(p, where[p["id"]])
+        p["past_customs"] = p["id"] in been or p["last_kind"] == phases.CUSTOMS_DONE   # see get_package
+        mine = steps.get(p["id"])
+        full = payments.summary(mine, carrier=p["carrier"], delivered_at=p["delivered_at"], country=where[p["id"]]) if mine else None
+        p["payment"] = {k: full[k] for k in ("state", "amount", "verdict")} if full else None
+    return items
+
+
+# Steps that can have to do with a payment: every message and email, "I've paid", and a carrier's step
+# that names money. The words are the ones payments.may_concern() looks for, as far as SQL can say them.
+_MONEY_WORDS = ("pay", "paid", "pag", "due", "owed", "outstanding", "settle", "fee", "charge", "zahl", "fällig", "paiement", "régl",
+                "öde", "Öde", "плат", "Плат", "сплат", "تسديد", "دفع", "سداد", "भुगतान", "支付", "缴", "繳", "付款", "支払", "納付", "결제", "납부",
+                "betal", "invoer", "inklaring", "płat", "płac", "apła", "cło", "celn", "avgift", "tull", "תשלו", "לשלם", "שולם", "שולמ", "חוב", "חייב")
+_MONEY_SQL = ("SELECT package_id, time, description, status, carrier FROM events WHERE description LIKE ? OR description LIKE ? "
+              "OR description = ? OR " + " OR ".join("description LIKE ?" for _ in _MONEY_WORDS)
+              + " ORDER BY COALESCE(time, '') DESC, id DESC")
+
+
+def _money_steps(where: dict[int, tuple]) -> dict[int, list[dict]]:
+    """For every package that has any: its steps that may ask for money or say it was paid, newest first, with
+    their kinds. `where` says for each package the countries it may be received in."""
+    args = (phases.MESSAGE_MARK + "%", phases.EMAIL_MARK + "%", phases.PAID_MARK, *(f"%{w}%" for w in _MONEY_WORDS))
+    out: dict[int, list[dict]] = {}
+    for e in db.query(_MONEY_SQL, args):
+        if e["description"] == phases.PAID_MARK or payments.may_concern(e["description"]):
+            e["kind"] = phases.kind_of(e["description"], e["status"], where.get(e["package_id"], ()))
+            out.setdefault(e["package_id"], []).append(e)
+    return out
+
+
+def mark_paid(pid: int, paid: bool) -> None:
+    """The reader says that the tax or fee was paid, or takes that back. It is kept as a step of the journey."""
+    with db.tx() as c:
+        c.execute("DELETE FROM events WHERE package_id = ? AND description = ?", (pid, phases.PAID_MARK))
+        if paid:
+            c.execute("INSERT INTO events(package_id, time, description, location, status, carrier) VALUES(?,?,?,?,?,?)",
+                      (pid, db.now_iso(), phases.PAID_MARK, None, None, None))
+    email_tracking.recompute(pid)
+
+
+def forget_request(pid: int) -> bool:
+    """Take the newest request to pay out of a package's journey: the reader says it is a scam."""
+    steps = db.query("SELECT id, description, status FROM events WHERE package_id = ? "
+                     "ORDER BY COALESCE(time, '') DESC, id DESC", (pid,))
+    home = settings.homes((db.one("SELECT dest_country FROM packages WHERE id = ?", (pid,)) or {}).get("dest_country"))
+    asked = next((e for e in steps if phases.kind_of(e["description"], e["status"], home) in (phases.PAYMENT, phases.SCAM)), None)
+    if not asked:
+        return False
+    with db.tx() as c:
+        c.execute("DELETE FROM events WHERE id = ?", (asked["id"],))
+        if len(steps) == 1:  # it was the only step: the card must not go on quoting it
+            c.execute("UPDATE packages SET last_event = NULL, last_location = NULL, last_event_time = NULL WHERE id = ?", (pid,))
+    email_tracking.recompute(pid)
+    return True
 
 
 def add_package(number: str, title: str | None = None, store: str | None = None,
@@ -65,7 +131,33 @@ def add_package(number: str, title: str | None = None, store: str | None = None,
              order_date, S.PENDING, now, now),
         )
         pid = cur.lastrowid
+    _join_kept(pid, n)
     return db.one("SELECT * FROM packages WHERE id = ?", (pid,)), True
+
+
+WAITING_KEY = "payments_waiting"  # requests to pay that named no package of ours (see payments.py)
+KEEP_WAITING = 30
+
+
+def keep_request(when: str, text: str, label: str, status: str | None) -> None:
+    """Remember a request to pay for a package that is not here. It joins that package if it is added later."""
+    items = [i for i in db.kv_get(WAITING_KEY, []) if i["text"] != text[:300]]
+    items.insert(0, {"when": when, "text": text[:300], "label": label, "status": status})
+    db.kv_set(WAITING_KEY, items[:KEEP_WAITING])
+
+
+def _join_kept(pid: int, number: str) -> None:
+    """A package was just added: the requests that were kept for its number become steps of its journey."""
+    items = db.kv_get(WAITING_KEY, [])
+    mine = [i for i in items if number in i["text"].upper()]
+    if not mine:
+        return
+    with db.tx() as c:
+        for i in mine:
+            c.execute("INSERT OR IGNORE INTO events(package_id, time, description, location, status, carrier) VALUES(?,?,?,?,?,?)",
+                      (pid, i["when"], phases.MESSAGE_MARK + " " + i["text"], None, i["status"], i["label"]))
+    db.kv_set(WAITING_KEY, [i for i in items if i not in mine])
+    email_tracking.recompute(pid)
 
 
 def update_package(pid: int, fields: dict) -> None:
@@ -217,8 +309,10 @@ def _loop() -> None:
     while True:
         try:
             cfg = settings.get_all()
+            # Every hour, and right after an update that reads emails differently: what it puts right
+            # (a parcel shown "in customs" after it left) should not wait for the next hour.
             if cfg.get("gmail_auto_scan") and cfg.get("gmail_address") and cfg.get("gmail_app_password") \
-                    and _due("last_gmail_scan", 1):
+                    and (_due("last_gmail_scan", 1) or gmail.ready_to_reread()):
                 gmail.scan()
             if _due("last_refresh", max(1, int(cfg.get("refresh_hours") or 6))):
                 refresh()

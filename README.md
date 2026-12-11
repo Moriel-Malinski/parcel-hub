@@ -21,6 +21,7 @@ ParcelHub puts them together:
 - **Paste anything**: paste an SMS or email and it picks out the tracking numbers.
 - **15 languages** (English, Hebrew, Arabic, Russian, Ukrainian, Spanish, French, German, Italian, Portuguese, Turkish, Hindi, Chinese, Japanese, Korean), right-to-left aware.
 - **Delivery text messages from your phone** (Android): the small [ParcelHub Helper](docs/HELPER.md) app passes courier texts to ParcelHub, and they become steps in the package's journey. Few messages are kept: the last 200 the helper caught stay on the phone, ParcelHub lists the last 30 that arrived, and a message about one of your packages stays as a step in its journey ([how long messages are kept](docs/HELPER.md#how-long-messages-are-kept)).
+- **Tax and fees to pay, with scams kept out**: when the post office or a courier asks for tax, customs or a fee, the package shows the sum and a button to the official site where it is paid. ParcelHub opens only official sites from its own list, never a link from a message: the post offices of 29 countries, the customs of 16, and DHL, UPS and FedEx, each address opened and read before it went in. A link that imitates an official site is marked as a suspected scam, and a message that asks for money for a parcel you do not have adds nothing. See [docs/PAYMENTS.md](docs/PAYMENTS.md).
 - **Five looks to choose from**: Glass + Neon, Neon, Glass, Mission control and Classic. **Day and night by the clock**: a light look by day and a dark one at night, by the clock of each phone or computer, with the looks and the hours yours to choose. Cards with a journey line, swipe to archive or refresh, pull an open order down to close it, and motion you can turn off.
 - **Step-by-step Getting started guide** and Help page built into the app.
 - **On your screen**: install it as an app on your computer (own window and icon), a Desktop icon on Windows, and a QR code to open it on your phone. No app store needed.
@@ -127,6 +128,7 @@ Run options: `python run.py --port 8787 --host 0.0.0.0` (use `--host 127.0.0.1` 
 - API keys and the Gmail app password are **write-only** in the web app: you can set or remove them, but the page never shows them again.
 - `data/` (database, settings, keys) is in `.gitignore`. Back it up; don't commit it.
 - Don't expose port 8787 to the internet with port forwarding or `tailscale funnel`. Use Tailscale's private network instead.
+- Text from a message or an email is never made into a link. The only addresses ParcelHub opens for a payment are the official sites listed in `server/payees.py` ([docs/PAYMENTS.md](docs/PAYMENTS.md)).
 
 ## Project layout
 
@@ -136,6 +138,9 @@ server/            FastAPI backend
   tracker.py       add / refresh packages, background schedule
   gmail.py         Gmail IMAP scanner
   detect.py        tracking-number detection (UPU S10 check digits, UPS, Cainiao, Temu/Gaash, …)
+  payments.py      requests to pay tax or fees: how they are read, and how scams are told apart
+  payees.py        who is paid, country by country: the only addresses ParcelHub opens for a payment
+  paywords.py      the words a request to pay is made of, language by language
 parcelhub_mcp.py   plugin for AI assistants (MCP server)
   providers/       17TRACK, Ship24, Demo
   carriers/        direct carrier connectors (one file each) + _template.py

@@ -173,16 +173,41 @@
     setTimeout(() => dot.remove(), 650);
   });
 
+  // A country's name in the language of the screen, from the browser's own list.
+  const regionName = (code) => { try { return new Intl.DisplayNames([state.lang], { type: "region" }).of(code) || code; } catch { return code; } };
+  // Where parcels are received (Settings and the first steps). "" leaves it to each package's own destination and to
+  // the country the app's language belongs to, which the server names as its guess.
+  const countrySelect = (id, s) => `<label class="field" style="margin-top:14px"><span>${esc(T("my_country"))}</span>
+    <select id="${id}">
+      <option value="">${esc(T("country_auto") + (s.country_guess ? ` (${regionName(s.country_guess)})` : ""))}</option>
+      ${(s.countries || []).map((c) => [regionName(c), c]).sort((a, b) => a[0].localeCompare(b[0], state.lang))
+        .map(([name, c]) => `<option value="${esc(c)}" ${s.country === c ? "selected" : ""}>${esc(name)}</option>`).join("")}
+    </select></label>
+    <p class="muted small">${esc(T("my_country_hint"))}</p>`;
+  const saveCountry = (e) => api("/api/settings", { method: "PUT", body: { country: e.target.value } })
+    .then(() => toast(T("saved")), (err) => toast(err.message));
   const langSelect = (id) => `<select id="${id}" aria-label="Language">${LANGS.map((l) =>
     `<option value="${l.code}" ${l.code === state.lang ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select>`;
 
+  // `timeout` (ms) gives up on a server that does not answer. A request that gets no answer at all throws an
+  // error marked `offline`, with words for the reader in place of the browser's "Failed to fetch".
   async function api(path, opts = {}) {
-    const res = await fetch(path, {
-      method: opts.method || "GET",
-      headers: opts.body ? { "Content-Type": "application/json" } : {},
-      body: opts.body ? JSON.stringify(opts.body) : undefined,
-      credentials: "same-origin",
-    });
+    const stop = opts.timeout ? new AbortController() : null;
+    const timer = stop && setTimeout(() => stop.abort(), opts.timeout);
+    let res;
+    try {
+      res = await fetch(path, {
+        method: opts.method || "GET",
+        headers: opts.body ? { "Content-Type": "application/json" } : {},
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+        credentials: "same-origin",
+        signal: stop ? stop.signal : undefined,
+      });
+    } catch {
+      throw Object.assign(new Error(T("unreachable_title")), { offline: true });
+    } finally {
+      clearTimeout(timer);
+    }
     let data = null;
     try { data = await res.json(); } catch { /* empty */ }
     if (res.status === 401 && !path.startsWith("/api/login") && !path.startsWith("/api/setup")) {
@@ -275,6 +300,7 @@
     hi: /[\u0900-\u097F]/, zh: /[\u4E00-\u9FFF]/, ja: /[\u3040-\u30FF\u4E00-\u9FFF]/, ko: /[\uAC00-\uD7AF]/ };
   const inMyLanguage = (text) => (state.lang === "en" ? !/[\u0250-\u1FFF\u2C00-\uD7FF\uF900-\uFDFF]/.test(text)
     : SCRIPT[state.lang] ? SCRIPT[state.lang].test(text) : false);
+  const PAID_MARK = "\u2714";
   const fromMessage = (text) => /^(?:\u{1F4AC}|\u2709)/u.test(text);   // a text message (speech balloon) or an email (envelope)
   const wordy = (text) => text.length > 40 || text.trim().split(/\s+/).length > 5;
   // What to show for a step. On a package's page: the carrier's own words when they are in the reader's
@@ -283,7 +309,8 @@
   // way to the step's name too. Two kinds of words stay even there: a message that a parcel is waiting for
   // you (it holds the place and the code) and what went wrong.
   function stepText(description, kind, brief = false) {
-    const text = description || "", name = kindName(kind), mine = inMyLanguage(text), told = fromMessage(text);
+    const text = description === PAID_MARK ? "" : description || "";  // "I've paid" is a step that is only a mark
+    const name = kindName(kind), mine = inMyLanguage(text), told = fromMessage(text);
     let asIs;
     if (!name) asIs = true;
     else if (!text.trim()) asIs = false;
@@ -316,6 +343,9 @@
   // Progress steps shown on the detail page; value = index reached.
   const STEP_OF = { pending: 0, not_found: 0, info_received: 1, in_transit: 2, customs: 3, out_for_delivery: 4,
     ready_for_pickup: 4, exception: 2, expired: 2, delivered: 5 };
+  // How far along the six stages a package is. A parcel that left customs is "on the way" again, and the line
+  // does not go back for that: it stays at the end of the customs stage.
+  const stageOf = (p) => (p.status === "in_transit" && p.past_customs ? 3 : STEP_OF[p.status] ?? 0);
   const STEPS = ["step_ordered", "step_shipped", "step_transit", "step_customs", "step_near", "step_done"];
 
   const statusPill = (s) => `<span class="pill dot s-${esc(s)}">${esc(T("st_" + s))}</span>`;
@@ -353,7 +383,10 @@
     try {
       await renderScreen(h);
     } catch (e) {
-      if (e.message !== "Not logged in") toast(e.message);
+      // The server did not answer: say so in place of the screen that could not be drawn. A screen that is
+      // already there stays, with a short note.
+      if (e.offline && (moved || !$app.firstElementChild)) renderUnreachable();
+      else if (e.message !== "Not logged in") toast(e.message);
     }
     if (moved && shownHash === h) window.scrollTo(0, h === "#/" || h === "#/archive" ? scrollPos[h] || 0 : 0);
   }
@@ -526,6 +559,7 @@
       pickup_point: ST_ICON.ready_for_pickup,
       home: svg('<path d="M3.5 11.5 12 4.5l8.5 7"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M10 20v-5.5h4V20"/>'),
       problem: ST_ICON.exception,
+      payment: svg('<path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9.5 8.5h5M9.5 12.5h5"/>'),
       message: svg('<path d="M4 5h16v11H10l-4.5 4v-4H4z"/>'),
       email: svg('<path d="M3.5 6h17v12h-17z"/><path d="M3.5 7l8.5 6 8.5-6"/>'),
       other: svg('<circle cx="12" cy="12" r="3.2"/>'),
@@ -540,7 +574,7 @@
     const name = displayName(p);
     const meta = [p.store && !name.includes(p.store) ? p.store : null, p.carrier].filter(Boolean).join(" · ");
     const last = p.last_event ? stepText(tidy(p.last_event, p.tracking_number), p.last_kind, true).main : "";
-    const pct = Math.round(((STEP_OF[p.status] ?? 0) / 5) * 100);
+    const pct = Math.round((stageOf(p) / 5) * 100);
     return `
       <div class="card-wrap" style="--dir:${i % 2 ? -1 : 1}" data-id="${p.id}">
       <div class="swipe-bg s-${esc(p.status)}"><span class="sw sw-refresh">${ICON.refresh} ${esc(T("refresh"))}</span><span class="sw sw-archive">${esc(p.archived ? T("unarchive") : T("archive"))} 🗄</span></div>
@@ -555,6 +589,9 @@
         <div class="card-num mono">${esc(p.tracking_number)}</div>
         ${last ? `<div class="card-event"><span class="grow own-dir">${esc(last)}${p.last_location ? ` <span class="muted">· ${esc(p.last_location)}</span>` : ""}</span><span class="when">${esc(rel(p.last_event_time))}</span></div>` : ""}
         <div class="card-foot">
+          ${p.payment && p.payment.state === "due" ? (p.payment.verdict === "scam"
+            ? `<span class="tag scam">${ST_ICON.exception}${esc(T("ev_scam"))}</span>`
+            : `<span class="tag pay">${PHASE_ICON.payment}${esc(T("pay_chip"))}${p.payment.amount ? ` <bdi>${esc(p.payment.amount)}</bdi>` : ""}</span>`) : ""}
           ${p.unseen_change ? `<span class="tag new">${esc(T("new_update"))}</span>` : ""}
           ${eta ? `<span class="tag">${esc(T("expected"))}: ${esc(eta)}</span>` : ""}
           ${stuckDays !== null && stuckDays >= 7 ? `<span class="tag warn">${esc(T("stuck", { d: stuckDays }))}</span>` : ""}
@@ -596,6 +633,19 @@
     drawList(archived);
 
     if (!archived) showInstallBanner();
+    // A message asked for money for a package that is not here (server/payments.py). Said once, until the next one.
+    const asked = data.asked_elsewhere;
+    if (!archived && asked && localStorage.getItem("ph_asked_seen") !== asked.latest) {
+      const b = document.createElement("div");
+      b.className = "banner install asked";
+      b.innerHTML = `<span class="grow">${esc(T("asked_elsewhere"))}</span>
+        <a class="btn small" href="#/settings">${esc(T("asked_show"))}</a>
+        <button class="btn small" aria-label="${esc(T("not_now"))}">✕</button>`;
+      const seen = () => localStorage.setItem("ph_asked_seen", asked.latest);
+      b.querySelector("a").onclick = () => { seen(); sessionStorage.setItem("ph_show", "helperRecent"); };
+      b.querySelector("button").onclick = () => { seen(); b.remove(); };
+      document.querySelector(".wrap .sub")?.after(b);
+    }
     if (!archived) api("/api/update").then((u) => {
       if (!u.available || localStorage.getItem("ph_update_hidden") === u.latest) return;
       const b = document.createElement("div");
@@ -797,10 +847,78 @@
   }
 
   // ---------- detail ----------
+  // Tax or a fee that was asked for (server/payments.py). The only addresses ParcelHub opens are the
+  // ones the server lists as official, and they are checked once more here. A link that came in the
+  // message is shown as text and is never made into a link.
+  const officialUrl = (url, who) => {
+    try {
+      const u = new URL(url);
+      const own = (who.domains || [who.site]).some((d) => d && (u.hostname === d || u.hostname.endsWith("." + d)));
+      return u.protocol === "https:" && own && !u.username && !u.password ? u.href : "";
+    } catch { return ""; }
+  };
+  const payeeName = (who) => (who.names && (who.names[state.lang] || who.names.en)) || who.site;
+  const VERDICT_ICON = (() => {
+    const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    const icons = { official: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/>'),
+      unknown: svg('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9M12 16.8v.2"/>'),
+      fake: svg('<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>') };
+    icons.listed = icons.unknown;   // a site the UPU lists and ParcelHub has not checked: known of, not vouched for
+    return icons;
+  })();
+  function payPanel(p) {
+    const pay = p.payment;
+    if (!pay) return "";
+    if (pay.state === "paid") {
+      const byMe = p.events.some((e) => e.description === PAID_MARK);
+      return `
+        <section class="panel pay paid">
+          <div class="pay-head"><span class="pay-ico" aria-hidden="true">${VERDICT_ICON.official}</span>
+            <div class="pay-title">${esc(T("ev_paid"))}${pay.amount ? ` · <bdi>${esc(pay.amount)}</bdi>` : ""}</div></div>
+          ${byMe ? `<button class="btn small" data-paid="0">${esc(T("pay_unmark"))}</button>` : ""}
+        </section>`;
+    }
+    const scam = pay.verdict === "scam";
+    const told = pay.source !== "carrier";   // it came in a message or an email, not as a step of the carrier's own tracking
+    // An address inside a sentence in another script keeps its own direction (and the full stop stays at the end).
+    const apart = (host) => "\u2068" + host + "\u2069";
+    const checks = pay.links.map((l) => `<li class="v-${esc(l.verdict)}">${VERDICT_ICON[l.verdict] || ""}<span>${
+      esc(T("link_" + l.verdict, { h: apart(l.host), real: apart(l.real || "") }))}</span></li>`);
+    if (pay.after_delivery) checks.unshift(`<li class="v-${scam ? "fake" : "unknown"}">${VERDICT_ICON[scam ? "fake" : "unknown"]}<span>${esc(T("pay_after_delivery"))}</span></li>`);
+    // Where to go: the page that takes the payment when ParcelHub knows one, else the payee's own site.
+    const goUrl = pay.payee ? officialUrl(pay.payee.pay_url || pay.payee.site_url, pay.payee) : "";
+    const checkUrl = pay.checker ? officialUrl(pay.checker.check_url, pay.checker) : "";
+    const out = (url, label, primary) => `<a class="btn ${primary ? "primary" : ""}" data-official href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
+    const buttons = [
+      goUrl ? out(goUrl, T(scam ? "pay_check" : pay.payee.pay_url ? "pay_btn" : "pay_site", { s: payeeName(pay.payee) }), !scam) : "",
+      checkUrl && checkUrl !== goUrl ? out(checkUrl, T("pay_check", { s: payeeName(pay.checker) }), false) : "",
+    ].join("");
+    const forget = `<button class="btn small" data-pay-delete>${esc(T("pay_delete"))}</button>`;
+    return `
+      <section class="panel pay ${scam ? "scam" : esc(pay.verdict)}">
+        <div class="pay-head">
+          <span class="pay-ico" aria-hidden="true">${scam ? ST_ICON.exception : PHASE_ICON.payment}</span>
+          <div class="grow">
+            <div class="pay-title">${esc(T(scam ? "pay_scam_title" : pay.tax ? "pay_title" : "ev_payment"))}</div>
+            ${pay.amount && !scam ? `<div class="pay-sum"><bdi>${esc(pay.amount)}</bdi><span class="pay-said">${esc(T(told ? "pay_as_said" : "pay_as_tracked"))}</span></div>` : ""}
+          </div>
+        </div>
+        ${checks.length ? `<ul class="pay-checks">${checks.join("")}</ul>` : ""}
+        ${buttons ? `<div class="pay-actions">${buttons}</div><p class="muted small pay-note">${esc(T(scam ? "pay_scam_note" : "pay_copy_note"))}</p>`
+          : `<p class="muted small pay-note">${esc(T("pay_no_site"))}</p>`}
+        ${told ? `<details class="pay-msg"><summary>${esc(T("pay_message"))}${pay.sender ? ` · ${esc(pay.sender)}` : ""}</summary>
+          <p class="own-dir">${esc(pay.text)}</p>${scam ? "" : forget}</details>` : ""}
+        <div class="pay-foot">
+          ${scam ? forget : `<button class="btn small" data-paid="1">${esc(T("pay_mark"))}</button>`}
+          <span class="muted small grow">${esc(T("pay_rule"))}</span>
+        </div>
+      </section>`;
+  }
+
   async function renderDetail(id) {
     state.vtPkg = id;  // so the card grows into this page, and shrinks back on return
     const { package: p } = await api(`/api/packages/${id}`);
-    const step = STEP_OF[p.status] ?? 0;
+    const step = stageOf(p);
     const eta = p.status !== "delivered" ? etaText(p) : "";
     const since = daysSince(p.order_date || p.created_at);
     const route_ = [p.origin_country, p.dest_country].filter(Boolean).join(" → ");
@@ -820,11 +938,12 @@
           </div>
           ${p.last_error ? `<div class="error-box">${esc(T("error"))}: ${esc(p.last_error)}</div>` : ""}
         </section>
+        ${payPanel(p)}
 
         <section class="panel">
           <h3>${esc(T("timeline"))}</h3>
           ${p.events.length ? `<ol class="timeline">${p.events.map((e) => `
-            <li class="s-${esc(e.status || p.status)}">
+            <li class="s-${esc(e.status || p.status)}${["payment", "paid", "scam"].includes(e.kind) ? ` k-${e.kind}` : ""}">
               <span class="t-ico" aria-hidden="true">${PHASE_ICON[e.phase] || PHASE_ICON.other}</span>
               ${((st) => `<div class="own-dir">${esc(st.main)}</div>${st.sub ? `<div class="t-orig own-dir">${esc(st.sub)}</div>` : ""}`)(stepText(e.description, e.kind))}
               <div class="t-meta">${esc(fmtDateTime(e.time))}${e.location ? " · " + esc(e.location) : ""}${e.carrier ? " · " + esc(e.carrier) : ""}</div>
@@ -861,6 +980,19 @@
       </div>`;
     wireBack();
     wirePullToClose($app.querySelector(".wrap"));
+
+    // Going to an official site to pay or to check: the number goes along in the clipboard, to be pasted there.
+    $app.querySelectorAll("[data-official]").forEach((a) => a.addEventListener("click", () => {
+      navigator.clipboard?.writeText(p.tracking_number).then(() => toast(T("pay_copied")), () => {});
+    }));
+    $app.querySelectorAll("[data-paid]").forEach((b) => (b.onclick = async () => {
+      try { await api(`/api/packages/${id}/paid`, { method: "POST", body: { paid: b.dataset.paid === "1" } }); } catch (e) { toast(e.message); return; }
+      transition(() => renderDetail(id));
+    }));
+    $app.querySelectorAll("[data-pay-delete]").forEach((b) => (b.onclick = async () => {
+      try { await api(`/api/packages/${id}/payment`, { method: "DELETE" }); } catch (e) { toast(e.message); return; }
+      transition(() => renderDetail(id));
+    }));
 
     document.getElementById("copyBtn").onclick = async () => {
       try { await navigator.clipboard.writeText(p.tracking_number); toast(T("copied")); }
@@ -972,6 +1104,7 @@
         <section class="panel">
           <h3>${esc(T("language"))}</h3>
           ${langSelect("setLang")}
+          ${countrySelect("setCountry", s)}
         </section>
 
         <section class="panel">
@@ -1135,6 +1268,7 @@
       setLang(e.target.value);
       api("/api/settings", { method: "PUT", body: { language: e.target.value } }).catch(() => {});
     };
+    document.getElementById("setCountry").onchange = saveCountry;
     $app.querySelectorAll("[data-clear]").forEach((b) => (b.onclick = async () => {
       await api("/api/settings", { method: "PUT", body: { [b.dataset.clear]: "" } });
       toast(T("saved")); renderSettings();
@@ -1305,18 +1439,34 @@
     }));
 
     const outcome = (m) => m.result === "step" ? T("msg_step", { p: m.package || "" })
-      : m.result === "added" ? T("msg_added", { p: m.package || "" }) : T("msg_ignored");
+      : m.result === "added" ? T("msg_added", { p: m.package || "" })
+      : m.result === "pay_unknown" ? T("msg_pay_unknown")
+      : m.result === "scam_unknown" ? T("msg_scam_unknown") : T("msg_ignored");
     list.innerHTML = data.recent.length ? `
       <div class="row" style="justify-content:space-between"><b>${esc(T("helper_recent"))}</b>
         <button class="btn small" id="helperClear">${esc(T("helper_clear"))}</button></div>
-      ${data.recent.slice(0, 10).map((m) => `
+      ${data.recent.filter((m, i) => i < 10 || m.result === "pay_unknown").map((m) => `
         <div style="border-bottom:1px solid var(--line);padding:7px 0">
           <div class="muted">${esc(rel(m.when))}${m.sender ? " · " + esc(m.sender) : ""}</div>
           <div class="own-dir">${esc(m.preview)}</div>
           <div>${m.package_id ? `<a href="#/p/${Number(m.package_id)}">${esc(outcome(m))}</a>` : `<span class="muted">${esc(outcome(m))}</span>`}</div>
+          ${m.result === "pay_unknown" && m.number ? `<button class="btn small" style="margin-top:6px" data-add-number="${esc(m.number)}">${esc(T("msg_add_package", { n: m.number }))}</button>` : ""}
         </div>`).join("")}` : "";
+    // "This parcel is mine": the reader adds the package, and the request that waited for it joins it.
+    list.querySelectorAll("[data-add-number]").forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const r = await api("/api/packages", { method: "POST", body: { tracking_number: b.dataset.addNumber } });
+        location.hash = `#/p/${r.package.id}`;
+      } catch (e) { b.disabled = false; toast(e.message); }
+    }));
     const clear = document.getElementById("helperClear");
     if (clear) clear.onclick = async () => { await api("/api/helper/recent", { method: "DELETE" }); drawHelper(); };
+    if (sessionStorage.getItem("ph_show") === "helperRecent") {   // came here from the notice on the main screen
+      sessionStorage.removeItem("ph_show");
+      list.scrollIntoView({ block: "start" });
+      window.scrollBy(0, -80);
+    }
   }
 
   // Makes a key for the helper app and hands it over through a link that only that app opens.
@@ -1406,7 +1556,7 @@
 
     let body = "";
     if (step === 1) {
-      body = `<p>${esc(T("g1_text"))}</p>${langSelect("gLang")}`;
+      body = `<p>${esc(T("g1_text"))}</p>${langSelect("gLang")}${countrySelect("gCountry", s)}`;
     } else if (step === 2) {
       body = `<p>${esc(T("g2_text"))}</p>
         ${done[2] ? ok(T("g2_done", { p: s.active_provider })) : ""}
@@ -1488,6 +1638,8 @@
     bind("gPrev", () => go(step - 1));
     bind("gSkip", () => go(step + 1));
     bind("gNext", () => go(step + 1));
+    const gc = document.getElementById("gCountry");
+    if (gc) gc.onchange = saveCountry;
     const gl = document.getElementById("gLang");
     if (gl) gl.onchange = async (e) => {
       await setLang(e.target.value, { rerender: false });
@@ -1544,18 +1696,91 @@
     $app.querySelector('a[href="#/guide"]').onclick = () => { state.guideStep = 1; };
   }
 
+  // ---------- the server cannot be reached ----------
+  // Drawn in place of a screen that could not be loaded. It says what to check, going by how this device
+  // reaches ParcelHub, shows the address it is trying, keeps trying quietly, and loads the app again as soon
+  // as the server answers.
+  let awayTimer = null;
+  let awayWatching = false;
+  async function backOnline() {
+    try { await api("/api/status", { timeout: 6000 }); } catch { return false; }
+    location.reload();
+    return true;
+  }
+  function renderUnreachable() {
+    const host = location.hostname;
+    const how = !navigator.onLine ? "offline"
+      : /\.ts\.net$|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) ? "tailscale"   // a Tailscale name or address
+      : /^(localhost$|127\.)/.test(host) ? "server"
+      : /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$|^[^.]+$/.test(host) ? "home" : "server";
+    $app.innerHTML = `
+      <div class="auth away" role="status">
+        <img src="/icon.svg" alt="">
+        <h1>${esc(T("unreachable_title"))}</h1>
+        <p>${esc(T("unreachable_" + how))}</p>
+        <button class="btn primary block" id="awayRetry">${esc(T("unreachable_retry"))}</button>
+        <p class="muted small away-host">${esc(T("unreachable_address", { h: "\u2068" + location.host + "\u2069" }))}</p>
+      </div>`;
+    const btn = document.getElementById("awayRetry");
+    btn.onclick = async () => {
+      btn.disabled = true;
+      if (await backOnline()) return;
+      renderUnreachable();   // the reason may have changed meanwhile
+      const again = $app.querySelector(".away");
+      if (again) { again.classList.add("still"); setTimeout(() => again.classList.remove("still"), 500); }
+    };
+    clearInterval(awayTimer);
+    awayTimer = setInterval(() => {
+      if (!$app.querySelector(".away")) clearInterval(awayTimer);
+      else if (!document.hidden) backOnline();
+    }, 5000);
+    if (!awayWatching) {
+      awayWatching = true;
+      const look = () => { if (!document.hidden && $app.querySelector(".away")) backOnline(); };
+      window.addEventListener("online", look);
+      document.addEventListener("visibilitychange", look);
+    }
+  }
+
+  // Some emails give times without a time zone ("10 December, 0:31"): they mean the reader's own clock. So the
+  // server is told this device's zone, once, and again when it changes or the server asks.
+  function tellTimeZone(asked) {
+    let zone = "";
+    try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { /* old browser */ }
+    const offset = -new Date().getTimezoneOffset();
+    const mark = `${zone}|${offset}`;
+    if (!asked && localStorage.getItem("ph_tz") === mark) return;
+    api("/api/settings", { method: "PUT", body: { timezone: zone, utc_offset: offset } })
+      .then(() => localStorage.setItem("ph_tz", mark), () => { /* next time */ });
+  }
+
   // ---------- boot ----------
   async function boot() {
     try { await I18N.load("en"); } catch { /* offline: keys show */ }
+    // The language chosen on this device comes first, before anything is asked of the server: its file is
+    // kept on the device, so even "can't reach ParcelHub" is said in it.
+    if (state.lang !== "en" && LANGS.some((l) => l.code === state.lang)) {
+      try { await I18N.load(state.lang); applyLang(); } catch { /* not kept yet: English */ }
+    }
+    // A server that is slow to answer: show that the app is alive meanwhile.
+    const waiting = setTimeout(() => {
+      if (!$app.firstElementChild) $app.innerHTML = '<div class="auth away" aria-busy="true"><img src="/icon.svg" alt=""></div>';
+    }, 1200);
     try {
-      const st = await api("/api/status");
+      const st = await api("/api/status", { timeout: 8000 });
       state.version = st.version;
       if (!localStorage.getItem("ph_lang") && st.language) state.lang = st.language;
       if (!LANGS.some((l) => l.code === state.lang)) state.lang = "en";
       await setLang(state.lang, { rerender: false });
       applyLang();
       if (!st.logged_in) return route("#/login");
-    } catch (e) { toast(e.message); }
+      tellTimeZone(st.needs_timezone);
+    } catch (e) {
+      if (e.offline) return renderUnreachable();
+      toast(e.message);
+    } finally {
+      clearTimeout(waiting);
+    }
     await transition(render);
     const upd = localStorage.getItem("ph_updated_to");
     if (upd) { localStorage.removeItem("ph_updated_to"); setTimeout(() => toast(T("update_done", { v: upd })), 600); }

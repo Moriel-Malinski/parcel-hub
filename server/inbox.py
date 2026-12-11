@@ -3,14 +3,14 @@
 The ParcelHub Helper app (Android) forwards text messages that look like delivery
 notices: "your parcel arrived in Israel", "the courier is on the way". A message is
 linked to a package when it mentions the package's tracking number or order number.
-A message with a tracking number ParcelHub doesn't know yet adds that package.
-Anything else is ignored.
+A message with a tracking number ParcelHub doesn't know yet adds that package, unless
+it asks for money or looks like a scam (payments.py). Anything else is ignored.
 """
 import hashlib
 import re
 from datetime import datetime, timedelta, timezone
 
-from . import db, email_tracking, tracker
+from . import db, email_tracking, payments, settings, tracker
 from .detect import find_tracking_numbers
 
 MAX_TEXT = 2000
@@ -79,19 +79,40 @@ def _remember(source: str, sender: str | None, text: str, when: str, result: str
     title = (package.get("title") or package["tracking_number"]) if package else None
     if result != "double":
         recent = db.kv_get(RECENT_KEY, [])
-        recent.insert(0, {"when": when, "source": source, "sender": " ".join((sender or "").split())[:40],
-                          "preview": text[:140], "result": result, "package": title,
-                          "package_id": package["id"] if package else None})
+        entry = {"when": when, "source": source, "sender": " ".join((sender or "").split())[:40],
+                 "preview": text[:140], "result": result, "package": title,
+                 "package_id": package["id"] if package else None}
+        if result == "pay_unknown":  # the number it names, so the reader can add that package with one tap
+            entry["number"] = next(iter(find_tracking_numbers(text)), None)
+        recent.insert(0, entry)
         db.kv_set(RECENT_KEY, recent[:KEEP_RECENT])
     return {"ok": True, "result": result, "package": title, "package_id": package["id"] if package else None}
 
 
 def recent() -> list[dict]:
-    return db.kv_get(RECENT_KEY, [])
+    """The last messages and what was done with each. A request that waited for a package says so once the package is here."""
+    items = db.kv_get(RECENT_KEY, [])
+    for m in items:
+        if m.get("result") == "pay_unknown" and m.get("number"):
+            pkg = db.one("SELECT id, title, tracking_number FROM packages WHERE tracking_number = ?", (m["number"],))
+            if pkg:
+                m.update(result="step", package=pkg["title"] or pkg["tracking_number"], package_id=pkg["id"])
+    return items
 
 
 def clear_recent() -> None:
     db.kv_set(RECENT_KEY, [])
+
+
+def asked_elsewhere(days: int = 7) -> dict | None:
+    """Lately, did messages ask for money for packages that are not here? How many, and when the last one came.
+
+    The app says so on its main screen: such a message is usually a scam, and sometimes a parcel of
+    the reader's that ParcelHub does not know yet.
+    """
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    whens = [m["when"] for m in recent() if m.get("result") == "pay_unknown" and (m.get("when") or "") >= since]
+    return {"count": len(whens), "latest": max(whens)} if whens else None
 
 
 def to_iso(millis: int | None) -> str:
@@ -108,7 +129,12 @@ def to_iso(millis: int | None) -> str:
 
 
 def handle(*, source: str, app: str | None, sender: str | None, text: str, when: str) -> dict:
-    """Use one forwarded message. Returns {"result": "step" | "added" | "ignored" | "double", "package": title}."""
+    """Use one forwarded message.
+
+    Returns {"result": "step" | "added" | "ignored" | "double" | "pay_unknown" | "scam_unknown", "package": title}.
+    "pay_unknown": it asks for money for a package that is not here. Kept aside, no package was added.
+    "scam_unknown": its link imitates an official site, and it names no package of ours. Left alone.
+    """
     text = " ".join((text or "").split())[:MAX_TEXT]
     source = "sms" if source == "sms" else "notification"
     if len(text) < 6:
@@ -119,22 +145,35 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
     status = email_tracking.classify("", text)
     refs = email_tracking.find_order_refs(text)
     upper = text.upper()
-    matched = [p for p in db.query("SELECT id, tracking_number, order_ref, title FROM packages")
+    matched = [p for p in db.query("SELECT id, tracking_number, order_ref, title, dest_country FROM packages")
                if p["tracking_number"] in upper or (p["order_ref"] and p["order_ref"] in refs)]
 
+    # Scams and money first (payments.py). A message whose link imitates an official site is a scam
+    # whatever it says, and a message that asks for money and names a number we do not know is the
+    # classic parcel scam. Neither adds a package. The one exception: every link in it leads to an
+    # official site, so it can take nobody to a scammer.
+    scam = payments.is_imitation(text, settings.homes(matched[0]["dest_country"] if matched else None))
+    asks = payments.is_request(text)
+    label = _label(source, app, sender)
     created = False
-    if not matched:
+    if not matched and scam:
+        return _remember(source, sender, text, when, "scam_unknown", None)
+    if not matched and (not asks or payments.only_official(text)):
         numbers = find_tracking_numbers(text)
-        if numbers and (status or DELIVERY_RE.search(text)):
+        if numbers and (status or asks or DELIVERY_RE.search(text)):
             try:
                 pkg, created = tracker.add_package(numbers[0], store=_store(sender), source="sms")
                 matched = [pkg]
             except ValueError:
                 pass
+    if not matched and asks:  # kept aside: if that package is added later, the request joins it
+        tracker.keep_request(when, text, label, status)
+        return _remember(source, sender, text, when, "pay_unknown", None)
     if not matched:
         return _remember(source, sender, text, when, "ignored", None)
 
-    label = _label(source, app, sender)
+    if scam:
+        status = None  # an imitation is kept and shown as one, but it does not move the package's status
     added = 0
     for p in matched:
         if _add_event(p["id"], when, text, status, label):

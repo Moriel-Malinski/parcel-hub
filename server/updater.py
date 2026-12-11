@@ -2,6 +2,8 @@
 
 - Check: reads the version on GitHub (server/__init__.py on the main branch)
   and the matching notes from CHANGELOG.md. Done every 12 hours and on demand.
+  The files are fetched by the id of the branch's newest commit, because GitHub
+  serves a file fetched by branch name from a cache that can be five minutes old.
 - Update: backs up data/, downloads the new code, replaces only code files
   (never data/, .env, .venv/, custom_carriers/, backups/), installs requirements
   and restarts ParcelHub.
@@ -53,8 +55,24 @@ def self_update_allowed() -> bool:
     return True
 
 
-def _raw(path: str) -> str:
-    r = httpx.get(f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/{path}", timeout=20, follow_redirects=True)
+def _head() -> str | None:
+    """The id of the newest commit on the branch, from GitHub's API.
+
+    A file fetched by this id is never out of date. One fetched by the branch's name can be up to
+    five minutes old, so a check made right after a release would still say "up to date".
+    """
+    try:
+        r = httpx.get(f"https://api.github.com/repos/{REPO}/commits/{BRANCH}",
+                      headers={"Accept": "application/vnd.github.sha"}, timeout=15, follow_redirects=True)
+        r.raise_for_status()
+        sha = r.text.strip()
+        return sha if re.fullmatch(r"[0-9a-f]{40}", sha) else None
+    except Exception:
+        return None  # the API can't be reached or its hourly limit is used up: the branch's name still works
+
+
+def _raw(path: str, ref: str | None = None) -> str:
+    r = httpx.get(f"https://raw.githubusercontent.com/{REPO}/{ref or BRANCH}/{path}", timeout=20, follow_redirects=True)
     r.raise_for_status()
     return r.text
 
@@ -79,15 +97,16 @@ def check(force: bool = False) -> dict:
         cached["available"] = _v(cached.get("latest", "0")) > _v(__version__)
         return cached
     try:
-        latest = re.search(r'__version__\s*=\s*"([^"]+)"', _raw("server/__init__.py")).group(1)
+        commit = _head()
+        latest = re.search(r'__version__\s*=\s*"([^"]+)"', _raw("server/__init__.py", commit)).group(1)
         try:
-            notes = _notes_since(_raw("CHANGELOG.md"), __version__)
+            notes = _notes_since(_raw("CHANGELOG.md", commit), __version__)
         except Exception:
             notes = []
-        res = {"latest": latest, "notes": notes, "error": None}
+        res = {"latest": latest, "notes": notes, "error": None, "commit": commit}
     except Exception as e:
         res = {"latest": (cached or {}).get("latest"), "notes": (cached or {}).get("notes", []),
-               "error": f"Can't reach GitHub: {e}"}
+               "commit": (cached or {}).get("commit"), "error": f"Can't reach GitHub: {e}"}
     res.update({"checked_at": db.now_iso(), "checked_ts": time.time(), "repo": REPO})
     db.kv_set("update_check", res)
     res["current"] = __version__
@@ -129,7 +148,9 @@ def _backup_data() -> Path | None:
 
 
 def _download() -> Path:
-    url = f"https://codeload.github.com/{REPO}/zip/refs/heads/{BRANCH}"
+    # The commit the check saw, so that what is installed is the version that was shown.
+    commit = (db.kv_get("update_check") or {}).get("commit")
+    url = f"https://codeload.github.com/{REPO}/zip/{commit or 'refs/heads/' + BRANCH}"
     r = httpx.get(url, timeout=120, follow_redirects=True)
     r.raise_for_status()
     tmp = Path(tempfile.mkdtemp(prefix="parcelhub-update-"))
