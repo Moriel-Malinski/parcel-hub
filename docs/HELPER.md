@@ -65,7 +65,11 @@ The helper uses the same address your phone used to open ParcelHub. If you want 
 |---|---|
 | mentions the tracking number or order number of one of your packages | adds it as a step in that package's journey, marked 💬 |
 | is about a delivery and has a tracking number ParcelHub doesn't know | adds that package |
+| asks for money (tax, customs, a fee) for a parcel that is not in ParcelHub | no package is added; it is listed under *Latest messages* with an "Add package" button, in case the parcel is yours |
+| carries a link that imitates an official site, such as the post office's | nothing, or a red "suspected scam" note if it names one of your packages |
 | anything else, for example "the courier is on the way" with no number | nothing; it is listed under *Latest messages* as "Not linked to a package" |
+
+A request to pay on one of your packages is shown there with a button to the official site. ParcelHub never opens the link from the message: see [Tax and fees to pay](PAYMENTS.md).
 
 While ParcelHub cannot be reached (you are away without Tailscale, or the computer is asleep), messages wait on the phone and are sent later.
 

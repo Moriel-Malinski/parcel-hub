@@ -9,11 +9,12 @@ import html
 import imaplib
 import logging
 import re
+import time
 from email.header import decode_header, make_header
 from datetime import timezone
 from email.utils import parseaddr, parsedate_to_datetime
 
-from . import db, email_tracking, settings, tracker
+from . import db, email_tracking, payments, settings, tracker
 from .detect import DETECTOR_VERSION, find_tracking_numbers
 
 log = logging.getLogger("parcelhub")
@@ -25,6 +26,8 @@ SEARCH_WORDS = [
     '"out for delivery"', "delivered", "pickup", "customs", "order",
 ]
 MAX_MESSAGES = 300
+_STARTED = time.monotonic()
+ZONE_WAIT = 10 * 60        # seconds to wait, after a start, for the app to say which time zone the reader is in
 
 
 def _decode(value: str | None) -> str:
@@ -97,17 +100,66 @@ def test_login(address: str, app_password: str) -> None:
             pass
 
 
+def packages_of(subject: str, text: str, store: str | None, order_date: str | None) -> tuple[list[int], list[int]]:
+    """The packages an email brings: every tracking number in it. Returns (their ids, the ids just added).
+
+    An email that asks for money, or whose link imitates an official site, brings none (payments.py):
+    it counts only for a package that is already here, and handle_email links it to that one by its
+    number. The one exception is a request whose every link leads to an official site.
+    """
+    head = text[:email_tracking.HEAD]
+    if payments.is_imitation(head, settings.homes()) or (payments.is_request(head, exact=True) and not payments.only_official(head)):
+        return [], []
+    ids, new = [], []
+    for number in find_tracking_numbers(text):
+        pkg, created = tracker.add_package(
+            number, title=subject[:120] or None, store=store,
+            source="gmail", email_subject=subject[:200], order_date=order_date)
+        ids.append(pkg["id"])
+        if created:
+            new.append(pkg["id"])
+    return ids, new
+
+
+def reread_due() -> bool:
+    """This version reads emails differently from the one that read them, so they are to be read again."""
+    return db.kv_get("detector_version") != DETECTOR_VERSION
+
+
+def zone_settled() -> bool:
+    """The reader's time zone is known, or it has been waited for long enough.
+
+    Some emails give a time without a zone ("10 December, 0:31"), and it is the reader's own. The app
+    tells the zone when it is opened, which after an update is a few seconds later than the server's
+    start. Reading the emails again before that would date their steps by the server's clock, and a
+    server in a data centre keeps another time than the reader does.
+    """
+    if settings.get("timezone") or settings.get("utc_offset") is not None:
+        return True
+    return time.monotonic() - _STARTED > ZONE_WAIT
+
+
+def ready_to_reread() -> bool:
+    return reread_due() and zone_settled()
+
+
+def _start_reread() -> bool:
+    """Forgets which emails were read, so that this scan reads them all again. False when there is no need, or not yet."""
+    if not ready_to_reread():
+        return False
+    with db.tx() as c:
+        c.execute("DELETE FROM scanned_emails")
+    db.kv_set("detector_version", DETECTOR_VERSION)
+    return True
+
+
 def scan(days: int | None = None) -> dict:
     cfg = settings.get_all()
     address, password = cfg.get("gmail_address"), cfg.get("gmail_app_password")
     if not address or not password:
         return {"ok": False, "error": "Gmail is not connected"}
     days = int(days or cfg.get("gmail_scan_days") or 30)
-
-    if db.kv_get("detector_version") != DETECTOR_VERSION:
-        with db.tx() as c:
-            c.execute("DELETE FROM scanned_emails")
-        db.kv_set("detector_version", DETECTOR_VERSION)
+    _start_reread()
 
     added, seen_msgs, steps = [], 0, 0
     try:
@@ -144,14 +196,8 @@ def scan(days: int | None = None) -> dict:
             except Exception:
                 when = order_date = None
             store = _store_name(msg.get("From", ""))
-            pkg_ids = []
-            for number in find_tracking_numbers(text):
-                pkg, created = tracker.add_package(
-                    number, title=subject[:120] or None, store=store,
-                    source="gmail", email_subject=subject[:200], order_date=order_date)
-                pkg_ids.append(pkg["id"])
-                if created:
-                    added.append(pkg["id"])
+            pkg_ids, new = packages_of(subject, text, store, order_date)
+            added += new
             # Turn "shipped / arrived / out for delivery / delivered" emails into journey steps.
             steps += email_tracking.handle_email(subject=subject, text=text, when=when, store=store,
                                                  package_ids=pkg_ids)

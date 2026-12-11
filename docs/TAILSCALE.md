@@ -39,6 +39,8 @@ Then open `https://my-computer.<your-tailnet>.ts.net`. Turn it off with `tailsca
 ## 4. Tips
 
 - The computer must be on and ParcelHub running. See the Windows tip below for starting it automatically.
+- If the app says **Can't reach ParcelHub**, Tailscale is most likely off on the phone. Open the Tailscale app and turn it on. ParcelHub keeps trying, and opens by itself a few seconds later. The screen also shows the address it is trying, in case the icon on your home screen still points to an older address.
+- To keep Tailscale on after the phone restarts: on Android, search the phone's Settings for "VPN", open Tailscale's entry there and turn on **Always-on VPN**. Leave "Block connections without VPN" off, or the phone loses the internet whenever Tailscale is not connected. On an iPhone, the Tailscale app has a similar setting, VPN On Demand.
 - If the phone can't connect at home over Wi-Fi, check the Windows firewall allowed Python on **Private** networks.
 - To share with family, invite them to your tailnet, or share just this one machine from the Tailscale admin console.
 

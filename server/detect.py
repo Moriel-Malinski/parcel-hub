@@ -8,7 +8,7 @@ and phone numbers don't end up as packages.
 import re
 
 # Bump when detection improves: Gmail emails that were already checked get checked again.
-DETECTOR_VERSION = 3
+DETECTOR_VERSION = 4
 
 # UPU S10: 2 letters, 8 digits + check digit, 2-letter country (e.g. RR123456785IL)
 S10_RE = re.compile(r"\b([A-Z]{2})(\d{8})(\d)([A-Z]{2})\b")
@@ -25,6 +25,8 @@ STRONG_PATTERNS = [
     ("SF Express", re.compile(r"\b(SF\d{12,13})\b")),
     ("Amazon", re.compile(r"\b(TBA\d{12})\b")),
     ("Temu / Gaash", re.compile(r"\b(TMU\d{9,12})\b")),
+    # The number Israel Post gives a parcel inside the country: its messages, receipts and invoices use it.
+    ("Israel Post", re.compile(r"\b(RS\d{10}Y)\b")),
 ]
 
 CONTEXT_WORDS = [

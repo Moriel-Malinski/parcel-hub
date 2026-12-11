@@ -3,6 +3,26 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.12.0 — Tax and fees to pay, with scams kept out
+- New: when the post office or a courier asks for tax, customs or a fee on a parcel, the package shows it: the sum the message names, and a button to the official site where it is paid. Your tracking number is copied as you go, to paste there. The card in the list gets a "To pay" tag
+- The button always leads to an official site from ParcelHub's own list, never to the link in the message. The list holds the post offices of 29 countries, the customs or tax authority of 16 of them, and DHL, UPS and FedEx. Every address on it was opened and read before it went in
+- For Israel, the United Kingdom, Ireland and France the button leads to the page that takes the payment itself. For the other countries it leads to the post office's own site, or to its page about parcels from abroad. A second button leads to the country's customs, for checking
+- Requests are read in the app's 15 languages, and in Dutch, Polish and Swedish. English and Hebrew were tried on real wording. The others were tested on sample sentences only, so a message that is misread is worth reporting
+- New in Settings → Language: "My country". It tells ParcelHub whose post office and customs are yours. Until you choose, it goes by each package's destination and by the app's language
+- A link in a message is only described, never opened: it leads to the official site, it is not on the list, or it imitates an official site. An imitation (isrilpost.co in place of israelpost.co.il) turns the request red, "This looks like a scam", with no button to pay and a "Delete this message" button
+- Only your own country's post office and customs, and the couriers, can be imitated. An address that carries another country's post office name is "not on the list", not a scam. With no country known, ParcelHub suspects every name on its list
+- A message that asks for money for a parcel that is not in ParcelHub adds no package. It is listed in Settings → Messages from the phone, and the main screen says once that it came. If the parcel is yours, "Add package" there brings the request with it
+- "I've paid" closes a request. So does a message that says the payment went through, and so does delivery
+- A request that comes after the post office has already handed the parcel over is marked as a scam, where the post office is always paid first (Israel, the United Kingdom, Ireland, France)
+- The number Israel Post gives a parcel inside the country (RS…Y) is now recognised in messages and emails
+- Temu's "the shipping status of your order was updated" emails are now read line by line: each update in the email becomes a step with its own name and its own time. Each such email used to become one line that only said the status was updated, and the parcel could stay "In customs" after it had left. After the update, once the app has been opened, the emails of the last 30 days are read again within a minute and the old lines are replaced
+- A parcel that has left customs is "On the way" again, and its progress line no longer goes back for that. An email that says a parcel has passed customs, or that the courier collected it, is no longer called "Customs". A step that an earlier version called "Customs" by mistake is put right when its email is read again
+- The app tells the server your time zone, for emails that give a time without one
+- When the app cannot reach your server, it now says so in your language, with what to check (Tailscale, the home Wi-Fi, the internet) and the address it is trying. It keeps trying and opens by itself when the server answers. It used to show an empty screen and "Failed to fetch"
+- The phone helper needs no update for this. In languages other than English and Hebrew it passes a text message on only when the message carries a tracking number
+- "Check for updates" now finds a new version the moment it is published. It could take up to five minutes, because GitHub keeps a file that is fetched by branch name in a cache. "Update now" installs exactly the version that the check showed
+- See docs/PAYMENTS.md for the rules, the list country by country, and how to add a country
+
 ## 0.11.0 — Pull an order down to close it
 - On a phone, an open order closes with one hand: at the top of its page, pull down and let go. The page follows your finger and goes back into its card on the list. A quick flick down does the same
 - Pull only a little and it springs back. Anywhere else on the page the same drag scrolls as before, and the Back button is still there

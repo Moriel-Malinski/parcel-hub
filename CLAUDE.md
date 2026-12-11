@@ -41,6 +41,20 @@ When the user asks to add a carrier, follow docs/CARRIERS.md:
 5. If the API needs a key, the user enters it in Settings → Carriers. Never read, print or commit it.
 6. For shared carriers, add a row to the table in docs/CARRIERS.md, and ask before opening a pull request.
 
+## Requests to pay (tax, fees) and scams
+
+A message that asks for money for a parcel is also the most common parcel scam. The rules are in docs/PAYMENTS.md. The code is `server/payments.py`, the list of who is paid is `server/payees.py`, and the words of each language are `server/paywords.py`. Keep them:
+
+- ParcelHub opens only the addresses in `PAYEES`. Never turn text from a message or an email into a link, and never put anything from a message into an address. A link in a message is shown as text, with a verdict: official, listed by the UPU and not checked, unknown, or an imitation.
+- An address goes into `PAYEES` only after it was opened and read that day, the organisation's own site reached from a source you trust (the UPU's page for the country, a government portal). Never guess an address, and never take one from a list without opening it: lists go stale. Write the date in a comment. `https`, its own domain, no query string (`tests/test_payments.py` checks every payee). `pay_url` is only for a page that takes the payment itself.
+- Another domain is a payee's own only when its own site sends people there. A site that sends people to the official one proves nothing. If a site cannot be read (a robot check, no answer), leave it out.
+- How a name counts in an address that is not the payee's own: `brands` anywhere, `marks` as a whole word, `generic` only beside the payee's own ending. When in doubt choose the weaker: a false alarm calls an honest message a scam.
+- Only the payees of the country a parcel is received in, and the couriers, can be imitated. The country comes from `settings.homes()`. Pass it on wherever a message or a step is judged (`phases.kind_of`, `payments.is_imitation`, `payments.summary`).
+- A message that asks for money adds no package, unless every link in it leads to an official site. A message whose link imitates an official site is a scam whatever it says: it adds nothing and moves no status.
+- A sender's name proves nothing. Use it only to choose which official site to offer.
+- A new language needs sample sentences in the tests: one that asks, one that says "paid", one that says nothing is owed, one that only might be.
+- Test texts use made-up numbers. Never copy a user's real message, number or receipt into the repository.
+
 ## Adding a provider
 
 Create `server/providers/<name>.py` with a `TrackingProvider` subclass (`fetch()`, and `register()` if the API needs numbers registered first), add it to `get_providers()` in `server/providers/__init__.py` (the order there is the fallback order), add a settings key in `server/settings.py`, and add the field to the Settings page.

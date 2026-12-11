@@ -25,6 +25,9 @@ DEFAULTS = {
     "gmail_auto_scan": True,
     "refresh_hours": 6,
     "language": "en",
+    "country": "",                 # where parcels are received (ISO code), for choosing the post office and customs to offer
+    "timezone": "",                # the reader's time zone, as the app tells it ("Asia/Jerusalem"): see reader_zone()
+    "utc_offset": None,            # minutes between the reader's clock and UTC, for a computer with no zone data
     "password_hash": "",
     "carrier_keys": {},
 }
@@ -108,3 +111,73 @@ def public_view() -> dict:
             out[k] = v
     out["env_locked"] = [k for k, env in ENV_MAP.items() if os.environ.get(env)]
     return out
+
+
+# ---------- where parcels are received ----------
+
+def country_code(value) -> str | None:
+    """A country as two capital letters ("IL"), or None when the value is not one."""
+    value = str(value or "").strip().upper()
+    return value if len(value) == 2 and value.isascii() and value.isalpha() else None
+
+
+def guess_home() -> str | None:
+    """Where parcels are received, when the reader has not said: the country the app's language belongs
+    to, when it is a language of one country (Hebrew: Israel). None when nothing tells.
+
+    Where the packages here are going is not used for this guess: someone who sends parcels abroad
+    tracks them here too."""
+    from . import payments
+    return payments.HOME_BY_LANGUAGE.get(get("language"))
+
+
+def homes(dest=None, base: tuple | None = None) -> tuple[str, ...]:
+    """The countries a parcel may be received in, the likeliest first: its own destination when the
+    carrier told it (`dest`), the country chosen in Settings, the one the app's language tells. Empty
+    when nothing tells. It says whose post office and customs ParcelHub offers, and whose imitations
+    it looks for (payments.py). `base` is the answer without a destination, to save asking again."""
+    if base is None:
+        base = tuple(c for c in (country_code(get("country")), guess_home()) if c)
+    return tuple(dict.fromkeys(c for c in (country_code(dest), *base) if c))
+
+
+# ---------- the reader's clock ----------
+
+# For a country that keeps one time, its zone. Used only until the app has told the reader's own.
+_ZONE_OF_COUNTRY = {
+    "IL": "Asia/Jerusalem", "GB": "Europe/London", "IE": "Europe/Dublin", "FR": "Europe/Paris", "DE": "Europe/Berlin",
+    "AT": "Europe/Vienna", "BE": "Europe/Brussels", "NL": "Europe/Amsterdam", "IT": "Europe/Rome", "ES": "Europe/Madrid",
+    "PT": "Europe/Lisbon", "PL": "Europe/Warsaw", "SE": "Europe/Stockholm", "CH": "Europe/Zurich", "TR": "Europe/Istanbul",
+    "UA": "Europe/Kyiv", "EG": "Africa/Cairo", "IN": "Asia/Kolkata", "JP": "Asia/Tokyo", "KR": "Asia/Seoul",
+    "CN": "Asia/Shanghai", "NZ": "Pacific/Auckland", "AR": "America/Argentina/Buenos_Aires",
+}
+
+
+def _zone(name):
+    """A time zone by its name ("Asia/Jerusalem"), or None when this computer has no data for it."""
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo(str(name)) if name else None
+    except Exception:
+        return None
+
+
+def reader_zone():
+    """The reader's own time zone, for times that an email gives without one ("10 December, 0:31").
+
+    The app tells it (the zone's name, and how far the device's clock is from UTC, for a computer that has
+    no zone data). Until it has: the zone of the reader's country, when the country keeps one time. And
+    last, this computer's own clock, which is right when ParcelHub runs at home.
+    """
+    from datetime import datetime, timedelta, timezone
+    zone = _zone(get("timezone"))
+    if zone:
+        return zone
+    minutes = get("utc_offset")
+    if isinstance(minutes, int) and not isinstance(minutes, bool) and -14 * 60 <= minutes <= 14 * 60:
+        return timezone(timedelta(minutes=minutes))
+    for country in homes():
+        zone = _zone(_ZONE_OF_COUNTRY.get(country))
+        if zone:
+            return zone
+    return datetime.now().astimezone().tzinfo
