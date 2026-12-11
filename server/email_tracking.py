@@ -6,14 +6,17 @@ each of those emails into a step in the package's journey.
 
 An email is linked to a package when it mentions the package's tracking number
 or its order number (e.g. Temu "PO-097-1234…", AliExpress "Order 8123…").
-Order-only emails that arrive before the tracking number is known (like the
-order confirmation) are remembered and attached once the package appears.
+The shop's confirmation of a new order starts a package of its own, with no
+parcel number yet (orders.py, gmail.order_of). Other order-only emails that
+arrive before the tracking number is known are remembered and attached once
+the package appears.
 """
 import re
 from datetime import datetime, timedelta, timezone, tzinfo
 
-from . import db, payments, phases, settings
+from . import db, orders, payments, phases, settings
 from . import statuses as S
+from .detect import mentions
 
 # Out of customs and moving again: the parcel is on its way, although the words still say "customs".
 RELEASED = re.compile(
@@ -49,19 +52,29 @@ RULES: list[tuple[str, re.Pattern]] = [
         r"\b(?:arrived in (?:your country|israel)|has arrived in|in transit|on (?:its|the) way|has shipped|was shipped|"
         r"has been shipped|shipped|dispatched)\b|"
         r"הגיע(?:ה)? (?:לישראל|לארץ)|נשלח(?:ה)?|בדרך אליך|בדרכ[וה] אליך|יצא(?:ה)? מהמחסן|במשלוח|נקלט(?:ה)? (?:אצלנו|במרכז|במחסן)", re.I)),
-    (S.PENDING, re.compile(
-        r"\b(?:order (?:confirmed|confirmation|received|placed)|thanks for your order|thank you for your order)\b|"
-        r"אישור (?:ה)?הזמנ|ההזמנה (?:שלך )?התקבלה|תודה על ההזמנה", re.I)),
+    (S.PENDING, orders.CONFIRMED),      # the shop got the order: orders.py has the wording, language by language
 ]
+
+# In Hebrew one word says both "shipped" and "sent". A confirmation, a receipt or an order's details that were sent
+# by email are not a parcel on its way: "אישור הזמנה נשלח למייל שלך", "פרטי ההזמנה נשלחו אליך במייל".
+_A_PAPER = re.compile(r"(?:אישור|קבלה|חשבונית|פרטי|פירוט|מידע|קוד|סיכום|הודעה|מייל|אימייל)[^.!?\n]{0,25}$")
+_BY_MAIL = re.compile(r"^[הו]?\s(?:(?:אליך|אלייך|לך|אליכם|לכם)\s)?(?:ב|ל|אל\s)(?:ה)?(?:מייל|אימייל|דוא\"?ל|דואר האלקטרוני|sms|מסרון|כתובת)", re.I)
+
+
+def _says(rx: re.Pattern, text: str) -> re.Match | None:
+    """Where a rule's wording stands in a text, leaving out "sent" when what was sent is a paper, by email."""
+    for found in rx.finditer(text):
+        if found.group(0).startswith("נשלח") and (_A_PAPER.search(text[:found.start()]) or _BY_MAIL.search(text[found.end():found.end() + 40])):
+            continue
+        return found
+    return None
+
+
+# "We'll tell you when it has shipped" is a promise, not news: after a confirmation it changes nothing.
+_PROMISED = re.compile(r"(?:\b(?:when|once|as soon as|after|until|will|we['’]ll)\b|כש|ברגע ש|כאשר|לאחר ש|אחרי ש|נעדכן|נודיע)[^.!?\n]{0,50}$", re.I)
 
 # Marketing mail mentions "free shipping" etc.; skip anything that looks like an ad.
 AD_RE = re.compile(r"^\s*(?:פרסומת|advertisement|\[ad\])|\b(?:sale|% off|coupon|deal of the day)\b|קופון|מבצע", re.I)
-
-ORDER_PATTERNS = [
-    re.compile(r"\b(PO-\d{3}-\d{10,20})\b"),  # Temu
-    re.compile(r"(?:order|הזמנה)\s*(?:number|no\.?|id|#|מס['׳]?|מספר|מזהה)?\s*[:#]?\s*#?([A-Z0-9][A-Z0-9\-]{5,29})", re.I),
-]
-
 
 def classify(subject: str, body: str) -> str | None:
     """Which step does this email announce? None if it isn't a shipping update."""
@@ -69,10 +82,15 @@ def classify(subject: str, body: str) -> str | None:
         return None
     head = f"{subject}\n{(body or '')[:1500]}"
     for status, rx in RULES:
-        if rx.search(subject or ""):
+        if _says(rx, subject or ""):
             return status
     for status, rx in RULES:
-        if rx.search(head):
+        found = _says(rx, head)
+        if found:
+            if status == S.IN_TRANSIT and _PROMISED.search(head[max(0, found.start() - 60):found.start()]):
+                said = orders.CONFIRMED.search(head)
+                if said and said.start() < found.start():
+                    return S.PENDING        # "Your order is confirmed. We will notify you when it has shipped."
             return status
     return None
 
@@ -164,13 +182,8 @@ def updates_in(text: str | None, zone: tzinfo | None = None) -> list[dict]:
 
 
 def find_order_refs(text: str) -> list[str]:
-    out = []
-    for rx in ORDER_PATTERNS:
-        for m in rx.finditer(text or ""):
-            ref = m.group(1).upper().strip("-")
-            if re.search(r"\d{5}", ref) and ref not in out:
-                out.append(ref)
-    return out
+    """The order numbers in a text that are long enough to be nobody else's. (orders.refs also gives the short ones.)"""
+    return orders.strong_refs(text)
 
 
 def _add_event(pkg: dict, when: str | None, status: str | None, subject: str, store: str | None, limit: int = 160) -> bool:
@@ -261,10 +274,15 @@ def recompute(pkg_id: int) -> None:
 
 
 def handle_email(*, subject: str, text: str, when: str | None, store: str | None,
-                 package_ids: list[int]) -> int:
-    """Attach this email as a journey step to the packages it belongs to. Returns steps added."""
+                 package_ids: list[int], country: str | None = None) -> int:
+    """Attach this email as a journey step to the packages it belongs to. Returns steps added.
+
+    `country` is the reader's own country when the email comes from an address inside it (gmail.shop_country).
+    An order whose shop confirms it from there is a delivery inside the country: no customs on its way.
+    """
     status = classify(subject, text)
-    refs = find_order_refs(f"{subject}\n{text}")
+    found = orders.refs(f"{subject}\n{text}")       # the order numbers it gives, the long ones first
+    refs = [r for r in found if orders.is_strong(r)]
     # Money and scams (payments.py). An email that asks for tax or a fee is a step even when it says
     # nothing else, and the step holds the sentence that asks. An email that says it was paid is a
     # step only on a package that was asked to pay. An email whose link imitates an official site is
@@ -282,8 +300,8 @@ def handle_email(*, subject: str, text: str, when: str | None, store: str | None
     # Packages this email talks about: the ones it gave us + any whose number/order it mentions.
     ids = set(package_ids)
     upper = f"{subject}\n{text}".upper()
-    for p in db.query("SELECT id, tracking_number, order_ref FROM packages"):
-        if p["tracking_number"] in upper or (p["order_ref"] and p["order_ref"] in refs):
+    for p in db.query("SELECT id, tracking_number, order_ref, store, handle_only FROM packages"):
+        if (not p["handle_only"] and mentions(upper, p["tracking_number"])) or orders.belongs(p["order_ref"], p["store"], found, store):
             ids.add(p["id"])
 
     added = 0
@@ -291,11 +309,20 @@ def handle_email(*, subject: str, text: str, when: str | None, store: str | None
         pkg = db.one("SELECT * FROM packages WHERE id = ?", (pid,))
         if not pkg:
             continue
-        if refs and not pkg["order_ref"]:
+        # The package learns its order's number. A short one ("#1001") only from its own shop: it is every shop's.
+        if found and not pkg["order_ref"] and (refs or orders.same_shop(pkg["store"], store)):
             with db.tx() as c:
-                c.execute("UPDATE packages SET order_ref = ? WHERE id = ?", (refs[0], pid))
-            pkg["order_ref"] = refs[0]
+                c.execute("UPDATE packages SET order_ref = ? WHERE id = ?", (found[0], pid))
+            pkg["order_ref"] = found[0]
             added += _attach_waiting(pkg)
+        # An order that a message started may have no shop's name ("from 050-1234567"). The shop's email brings it.
+        if pkg["handle_only"] and not pkg["store"] and store:
+            with db.tx() as c:
+                c.execute("UPDATE packages SET store = ? WHERE id = ?", (store, pid))
+        if country and status == S.PENDING and pkg["handle_only"] and not pkg["origin_country"] and orders.is_confirmation(subject, text):
+            with db.tx() as c:      # the shop that confirms the order is inside the reader's country (tracker.set_local)
+                c.execute("UPDATE packages SET origin_country = ?, dest_country = COALESCE(dest_country, ?) "
+                          "WHERE id = ? AND origin_country IS NULL", (country, country, pid))
         money = asks or scam or (paid and asked_to_pay(pid))
         if updates and not money:
             added += _add_updates(pkg, updates, subject, store)

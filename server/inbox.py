@@ -6,14 +6,16 @@ linked to a package when it mentions the package's tracking number or order numb
 A message with a tracking number ParcelHub doesn't know yet adds that package, unless
 it asks for money or looks like a scam (payments.py). So does a message about a parcel
 that gives the courier's own number ("משלוח מספר 123456789"): couriers that deliver
-inside a country often tell of a parcel by text message only. A message with no number
-joins the one open package its sender has been telling about. Anything else is ignored.
+inside a country often tell of a parcel by text message only. A shop's confirmation of an
+order ("your order 1234 was received") adds the order as a package with no parcel number
+yet (orders.py). A message with no number joins the one open package its sender has been
+telling about. Anything else is ignored.
 """
 import hashlib
 import re
 from datetime import datetime, timedelta, timezone
 
-from . import db, email_tracking, payments, settings, tracker
+from . import db, email_tracking, orders, payments, settings, tracker
 from . import statuses as S
 from .detect import COURIER, TRACKING, find_numbers, find_tracking_numbers, mentions
 
@@ -122,8 +124,9 @@ def _add_event(pid: int, when: str, text: str, status: str | None, label: str) -
 
 def _remember(source: str, sender: str | None, text: str, when: str, result: str,
               package: dict | None) -> dict:
-    # What the package is called in the list of messages and in the helper. A parcel with no number yet goes by its sender.
-    title = (package.get("title") or (package.get("store") if package.get("handle_only") else None)
+    # What the package is called in the list of messages and in the helper. A parcel with no number yet goes by
+    # its sender, or by its order's number.
+    title = (package.get("title") or ((package.get("store") or package.get("order_ref")) if package.get("handle_only") else None)
              or package["tracking_number"]) if package else None
     if result != "double":
         recent = db.kv_get(RECENT_KEY, [])
@@ -191,10 +194,12 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
         return _remember(source, sender, text, when, "double", None)
 
     status = email_tracking.classify("", text)
-    refs = email_tracking.find_order_refs(text)
+    found = orders.refs(text)          # the order numbers it gives; a short one counts only from the order's own shop
+    shop = _store(sender)
     upper = text.upper()
-    matched = [p for p in db.query("SELECT id, tracking_number, order_ref, title, dest_country, handle_only FROM packages")
-               if (not p["handle_only"] and mentions(upper, p["tracking_number"])) or (p["order_ref"] and p["order_ref"] in refs)]
+    matched = [p for p in db.query("SELECT id, tracking_number, order_ref, title, store, dest_country, handle_only FROM packages")
+               if (not p["handle_only"] and mentions(upper, p["tracking_number"]))
+               or orders.belongs(p["order_ref"], p["store"], found, shop)]
 
     # Scams and money first (payments.py). A message whose link imitates an official site is a scam
     # whatever it says, and a message that asks for money and names a number we do not know is the
@@ -207,12 +212,15 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
     if not matched and scam:
         return _remember(source, sender, text, when, "scam_unknown", None)
     junk = bool(LOGIN_CODE_RE.search(text))
+    about_delivery = bool(status or asks or DELIVERY_RE.search(text))
+    numbers = find_numbers(text)
+    number = next((n for n, how in numbers if how == TRACKING), None) if about_delivery else None
+    if not number and PARCEL_RE.search(text):       # the courier's own number, in a message that names a parcel
+        number = next((n for n, how in numbers if how == COURIER), None)
+    # The shop says it got an order, and it is not a meal, a ticket or an advertisement (orders.py).
+    order = (status == S.PENDING and not asks and not scam and not junk and orders.is_confirmation("", text)
+             and not AD_RE.search(text) and not orders.is_not_a_parcel(text, sender=sender))
     if not matched and not junk and (not asks or payments.only_official(text)):
-        found = find_numbers(text)
-        about_delivery = bool(status or asks or DELIVERY_RE.search(text))
-        number = next((n for n, how in found if how == TRACKING), None) if about_delivery else None
-        if not number and PARCEL_RE.search(text):   # the courier's own number, in a message that names a parcel
-            number = next((n for n, how in found if how == COURIER), None)
         theirs = _same_sender(sender, label)        # the open packages this sender has been telling about
         if number:
             try:
@@ -221,17 +229,26 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
                 unnumbered = [p for p in theirs if p["handle_only"] and p["created_at"] >= lately]
                 pkg = tracker.give_number(unnumbered[0]["id"], number) if len(unnumbered) == 1 else None
                 if pkg is None:
-                    pkg, created = tracker.add_package(number, store=_store(sender), source="sms")
+                    pkg, created = tracker.add_package(number, store=shop, source="sms")
+                    if created and found and (orders.is_strong(found[0]) or shop):
+                        tracker.set_order_ref(pkg["id"], found[0])
                 matched = [pkg]
             except ValueError:
                 pass
+        elif order and (found or shop) and not tracker.order_dismissed(found, shop):
+            # A new order: it becomes a package now, with no parcel number so far. It comes before "the sender's
+            # one open package": a confirmation is a new order, not news of the last one.
+            matched, created = [tracker.add_unnumbered(shop, when, order_ref=found[0] if found else None)], True
         elif about_delivery and not asks and not AD_RE.search(text):
             if len(theirs) == 1:                     # no number in it: the sender's next message about its one package
                 matched = theirs
             elif (not theirs and source == "sms" and status != S.DELIVERED
                   and COMPANY_SENDER_RE.match((sender or "").strip()) and NAMES_A_PARCEL_RE.search(text)):
                 # A company tells of a parcel and gives no number. (One that was handed over already is not started.)
-                matched, created = [tracker.add_unnumbered(_store(sender), when)], True
+                matched, created = [tracker.add_unnumbered(shop, when)], True
+    elif len(matched) == 1 and matched[0]["handle_only"] and number and not asks and not scam and not junk:
+        # It names an order that is here without a parcel number, and gives the number: the order gets it.
+        matched = [tracker.give_number(matched[0]["id"], number) or matched[0]]
     if created and not status and not scam and not asks:
         status = S.IN_TRANSIT  # a courier that tells of a parcel has it, whatever words it chose
     if not matched and asks:  # kept aside: if that package is added later, the request joins it
@@ -242,6 +259,9 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
 
     if scam:
         status = None  # an imitation is kept and shown as one, but it does not move the package's status
+    if order and len(matched) == 1 and matched[0]["handle_only"]:
+        # The shop's link ends with the reader's own country's ending: a delivery inside the country, with no customs.
+        tracker.set_local(matched[0]["id"], orders.country_of(settings.homes(), text=text))
     added = 0
     for p in matched:
         if _add_event(p["id"], when, text, status, label):

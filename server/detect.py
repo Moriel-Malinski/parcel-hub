@@ -8,7 +8,7 @@ and phone numbers don't end up as packages.
 import re
 
 # Bump when detection improves: Gmail emails that were already checked get checked again.
-DETECTOR_VERSION = 4
+DETECTOR_VERSION = 5
 
 # UPU S10: 2 letters, 8 digits + check digit, 2-letter country (e.g. RR123456785IL)
 S10_RE = re.compile(r"\b([A-Z]{2})(\d{8})(\d)([A-Z]{2})\b")

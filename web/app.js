@@ -287,12 +287,12 @@
   const namedByEmail = (p) => !!(p.title && p.email_subject && p.email_subject.startsWith(p.title));
   const displayName = (p) => {
     if (p.title && !namedByEmail(p)) return p.title;
-    if (p.store && (p.title || p.source === "gmail")) return T("order_from", { s: p.store });
+    if (p.store && (p.title || p.source === "gmail" || p.order_ref)) return T("order_from", { s: p.store });
     return p.store || tidy(p.title || p.email_subject, p.tracking_number) || numberOf(p);
   };
 
   // The name of a step in the reader's language, from its kind (server/phases.py). "" when a kind has no name.
-  const KIND_KEY = { label: "st_info_received", customs: "st_customs", out_for_delivery: "st_out_for_delivery",
+  const KIND_KEY = { order: "step_ordered", label: "st_info_received", customs: "st_customs", out_for_delivery: "st_out_for_delivery",
     transit: "st_in_transit", pickup_point: "st_ready_for_pickup", home: "st_delivered", problem: "st_exception" };
   const kindName = (kind) => (!kind || kind === "other" ? "" : T(KIND_KEY[kind] || "ev_" + kind));
   // Is the wording already in the reader's language? Told by its letters; for English, by having only Latin letters.
@@ -345,16 +345,23 @@
     ready_for_pickup: 4, exception: 2, expired: 2, delivered: 5 };
   // How far along the six stages a package is. The server says it (server/phases.py): a parcel that has left
   // the customs of the country it is going to is "on the way" again by its status, and near by its stage.
-  // A parcel a courier told of without a number is kept under a made-up handle, which is never shown.
-  const numberOf = (p) => (p.handle_only ? T("no_number") : p.tracking_number);
+  // A parcel that was told of without its number is kept under a made-up handle, which is never shown.
+  // An order that has no parcel number yet goes by its order number.
+  const numberOf = (p) => (!p.handle_only ? p.tracking_number : p.order_ref ? T("order_no", { n: p.order_ref }) : T("no_number"));
+  // The shop confirmed the order and nothing has been said since: "Ordered", not "Checking…" (nobody is being asked).
+  const justOrdered = (p) => !!(p && p.handle_only && p.status === "pending");
   const stageOf = (p) => p.stage ?? (p.status === "in_transit" && p.past_customs ? 3 : STEP_OF[p.status] ?? 0);
   const STEPS = ["step_ordered", "step_shipped", "step_transit", "step_customs", "step_near", "step_done"];
+  // The stages on a package's line. A delivery inside one country meets no customs, so its line has five
+  // stages and not six. The server says which packages those are (tracker.is_domestic).
+  const lineOf = (p) => (p.domestic && stageOf(p) !== 3 ? [0, 1, 2, 4, 5] : [0, 1, 2, 3, 4, 5]);
   const pastCustoms = (p) => p.status === "in_transit" && p.past_customs && stageOf(p) === 4;
 
   // The status in a word. For a parcel that is on the way again after customs the word alone would hide the news:
   // its page says both, and its card, where there is less room, says the news.
   const statusPill = (s, p, brief) => `<span class="pill dot s-${esc(s)}">${esc(
-    !p || !pastCustoms(p) ? T("st_" + s) : brief ? T("ev_customs_done") : `${T("st_" + s)} · ${T("ev_customs_done")}`)}</span>`;
+    justOrdered(p) ? T("step_ordered")
+      : !p || !pastCustoms(p) ? T("st_" + s) : brief ? T("ev_customs_done") : `${T("st_" + s)} · ${T("ev_customs_done")}`)}</span>`;
 
   // ---------- router ----------
   function route(hash) {
@@ -580,7 +587,8 @@
     const name = displayName(p);
     const meta = [p.store && !name.includes(p.store) ? p.store : null, p.carrier].filter(Boolean).join(" · ");
     const last = p.last_event ? stepText(tidy(p.last_event, p.tracking_number), p.last_kind, true).main : "";
-    const pct = Math.round((stageOf(p) / 5) * 100);
+    const line = lineOf(p);
+    const pct = Math.round((Math.max(line.indexOf(stageOf(p)), 0) / (line.length - 1)) * 100);
     return `
       <div class="card-wrap" style="--dir:${i % 2 ? -1 : 1}" data-id="${p.id}">
       <div class="swipe-bg s-${esc(p.status)}"><span class="sw sw-refresh">${ICON.refresh} ${esc(T("refresh"))}</span><span class="sw sw-archive">${esc(p.archived ? T("unarchive") : T("archive"))} 🗄</span></div>
@@ -607,7 +615,7 @@
           <span class="spacer"></span>
           <button class="peek-btn" data-peek="${p.id}" aria-label="${esc(T("timeline"))}" aria-expanded="false">${CHEVRON}</button>
         </div>
-        <div class="track" style="--p:${pct}" aria-hidden="true"><div class="track-line"><i class="track-fill"></i></div><span class="track-dot">${PARCEL}</span></div>
+        <div class="track${line.length === 5 ? " five" : ""}" style="--p:${pct}" aria-hidden="true"><div class="track-line"><i class="track-fill"></i></div><span class="track-dot">${PARCEL}</span></div>
         <div class="peek" hidden></div>
       </a>
       </div>`;
@@ -1024,7 +1032,9 @@
     const step = stageOf(p);
     const eta = p.status !== "delivered" ? etaText(p) : "";
     const since = daysSince(p.order_date || p.created_at);
-    const route_ = [p.origin_country, p.dest_country].filter(Boolean).join(" → ");
+    const line = lineOf(p);
+    // A route is between two countries. A delivery inside one has none to show.
+    const route_ = p.origin_country && p.origin_country === p.dest_country ? "" : [p.origin_country, p.dest_country].filter(Boolean).join(" → ");
 
     $app.innerHTML = `
       <div class="wrap s-${esc(p.status)}">
@@ -1036,8 +1046,8 @@
           <div class="muted${p.handle_only ? "" : " mono"}">${esc(numberOf(p))}</div>
           ${eta ? `<div class="eta">${esc(T("eta"))}: <b>${esc(eta)}</b></div>` : ""}
           ${p.status === "delivered" && p.delivered_at ? `<div class="eta">${esc(T("st_delivered"))}: <b>${esc(fmtDateTime(p.delivered_at))}</b></div>` : ""}
-          <div class="steps">${STEPS.map((s, i) => `
-            <div class="step ${i <= step ? "done" : ""} ${i === step ? "now" : ""}"><div class="bar"></div>${esc(T(s))}</div>`).join("")}
+          <div class="steps${line.length === 5 ? " five" : ""}">${line.map((i) => `
+            <div class="step ${i <= step ? "done" : ""} ${i === step ? "now" : ""}"><div class="bar"></div>${esc(T(STEPS[i]))}</div>`).join("")}
           </div>
           ${p.last_error ? `<div class="error-box">${esc(T("error"))}: ${esc(p.last_error)}</div>` : ""}
         </section>
@@ -1051,6 +1061,7 @@
           <dl class="info">
             <dt>${esc(T("tracking_number"))}</dt><dd>${p.handle_only ? `<span class="muted">${esc(T("no_number"))}</span>`
               : `<span class="mono">${esc(p.tracking_number)}</span> <button class="btn small" id="copyBtn">${esc(T("copy"))}</button>`}</dd>
+            ${p.order_ref ? `<dt>${esc(T("order_number"))}</dt><dd><span class="mono">${esc(p.order_ref)}</span></dd>` : ""}
             ${p.carrier ? `<dt>${esc(T("carrier"))}</dt><dd>${esc(p.carrier)}</dd>` : ""}
             ${p.store ? `<dt>${esc(T("store"))}</dt><dd>${esc(p.store)}</dd>` : ""}
             ${route_ ? `<dt>${esc(T("route"))}</dt><dd>${esc(route_)}</dd>` : ""}
@@ -1058,7 +1069,7 @@
             <dt>${esc(T("source"))}</dt><dd>${esc(T("src_" + p.source))}${p.email_subject ? ` <span class="muted small">· ${esc(p.email_subject)}</span>` : ""}</dd>
             ${p.told_by_messages ? "" : `<dt>${esc(T("last_checked"))}</dt><dd>${esc(rel(p.last_checked))}${p.provider ? ` <span class="muted small">· ${esc(p.provider)}</span>` : ""}</dd>`}
           </dl>
-          ${p.told_by_messages ? `<p class="muted small told-note">${esc(T("told_by_messages"))}</p>` : ""}
+          ${p.told_by_messages ? `<p class="muted small told-note">${esc(T(p.handle_only ? "no_number_note" : "told_by_messages"))}</p>` : ""}
         </section>
 
         <section class="panel">

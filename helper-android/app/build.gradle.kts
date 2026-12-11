@@ -13,8 +13,8 @@ android {
         applicationId = "app.parcelhub.helper"
         minSdk = 26        // Android 8
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2-test"
+        versionCode = 3
+        versionName = "0.3-test"
     }
 
     // Test builds made on GitHub are signed with one test key that is kept between builds

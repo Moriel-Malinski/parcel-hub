@@ -76,6 +76,21 @@ Create `server/providers/<name>.py` with a `TrackingProvider` subclass (`fetch()
 - A number is taken from a message in two ways (`detect.find_numbers`): a tracking number (a known shape, or after words such as "tracking number"), and a courier's own number, only right after a word for a parcel. An email is never read the second way.
 - A package is matched by its number as a whole (`detect.mentions`), never as a piece of a longer run of letters and digits.
 - A message with no number joins a package only when its sender has exactly one open package. Two candidates: leave it alone. Never join by a shop's name in the text: a wrong guess hides a parcel, and a second entry does not.
-- A package with no number is started only by an SMS from a company's own sender name that says "parcel" plainly. "Delivery" alone is also a meal.
+- A package with no number is started only by an SMS from a company's own sender name that says "parcel" plainly ("delivery" alone is also a meal), or by a shop's confirmation of an order (next section).
 - Tracking providers are not asked about a package for which `tracker.told_by_messages()` is true.
 - An advertisement, a sign-in code and a request to pay never start a package (for requests see the section on scams).
+
+## Orders that start a package
+
+A shop's confirmation of an order adds the order as a package before any tracking number exists (`packages.handle_only`, status `pending`, shown as "Ordered"). The rules for people are in docs/ORDERS.md, the wording of each language in `server/orders.py`. Keep these:
+
+- `orders.py` only reads text and imports nothing from the server. What starts an order is decided in `gmail.order_of` (emails) and `inbox.handle` (messages).
+- A confirmation is what a text opens with (`orders.is_confirmation`). Its status is `pending` even when it goes on to promise "we'll tell you when it has shipped" (`email_tracking.classify`).
+- Not every order is a parcel: a meal, a ticket, a subscription, a booking (`orders.NOT_A_PARCEL`, which also reads the sender's name). When unsure whether a word belongs there, ask what is worse: a food order shown as a parcel, or a shop left out. A wrong entry can be deleted, and a deleted order is not started again (`tracker.order_dismissed`).
+- An email needs the order's number to start an order, and must be at most `orders.FRESH_DAYS` old. A message needs the number or a sender with a name.
+- A long order number joins from any sender. A short one ("#1001") only with its own shop (`orders.belongs`). An order's number is never a tracking number and is never sent to a provider.
+- A tracking number is given to an order only by the order's number (`tracker.order_awaiting_number`), never because the shop is the same.
+- An email the reader sent to himself starts nothing and is no step (`gmail.is_own`).
+- A delivery inside one country has five stages, without "Customs" (`tracker.is_domestic`, drawn by `lineOf` in `web/app.js`). It is known from the carrier's two countries, from a courier's own message, or from the shop's address ending with the reader's country's ending (`orders.country_of`, set once by `tracker.set_local`). Only the shop that confirms an order counts for that, never a post office or a courier that writes from a local address about a parcel from abroad. A step at customs wins over all of it. Unknown keeps six stages.
+- A new wording needs sample sentences in `tests/test_orders.py`: ones that confirm (`SAID`) and one that is about an order without confirming it (`NOT_SAID`). A change to how emails are read bumps `detect.DETECTOR_VERSION`, so that they are read again.
+- Test texts use made-up shops and numbers. Never copy a user's real message, order number, name or address into the repository.
