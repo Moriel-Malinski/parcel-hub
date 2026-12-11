@@ -148,3 +148,93 @@ def test_a_card_is_told_what_kind_its_latest_step_is():
     listed = next(p for p in tracker.list_packages() if p["id"] == pkg["id"])
     assert listed["last_kind"] == "plane_in"
     assert tracker.get_package(pkg["id"])["last_kind"] == "plane_in"
+
+
+def _stages(*steps):
+    return phases.stages([{"status": status, "description": text} for status, text in steps])
+
+
+def test_the_journey_is_told_in_the_six_stages_of_the_progress_line():
+    # the demo's journey: shipped, the way, the destination's customs, near, delivered
+    assert _stages(*[(status, text) for status, text, _ in STEPS[:10]]) == [1, 2, 2, 2, 2, 3, 3, 4, 4, 5]
+    # a shop's own emails: ordered, on the way, customs, and near once the courier has the parcel
+    assert _stages(
+        (S.PENDING, "✉ אישור הזמנת ה Temu שלך"), (S.IN_TRANSIT, "✉ ההזמנה נשלחה ומספר המעקב מוכן"),
+        (S.IN_TRANSIT, "✉ החבילה הגיעה אל שדה התעופה,ממתינה לטיסה"), (S.IN_TRANSIT, "✉ החבילה המריאה משדה התעופה במדינת המוצא"),
+        (S.IN_TRANSIT, "✉ החבילה הגיעה אל מדינת היעד"), (S.CUSTOMS, "✉ בבדיקה במכס"),
+        (S.IN_TRANSIT, "✉ שחרור ממכס - יבוא הושלם בהצלחה"), (S.IN_TRANSIT, "✉ החבילה הועברה מהמכס אל חברת השליחויות"),
+        (S.IN_TRANSIT, "✉ חברת השליחויות אספה את החבילה"), (S.IN_TRANSIT, "✉ בתהליך מעבר"),
+    ) == [0, 2, 2, 2, 2, 3, 3, 4, 4, 4]
+    # inside one country: no customs, so "near" begins with the courier's van
+    assert _stages((S.INFO_RECEIVED, "Label created"), (S.IN_TRANSIT, "Parcel picked up by carrier"), (S.IN_TRANSIT, "Arrived at sorting center"),
+                   (S.OUT_FOR_DELIVERY, "Out for delivery"), (S.DELIVERED, "Delivered")) == [1, 2, 2, 4, 5]
+    assert phases.stages([]) == []
+
+
+def test_customs_of_the_country_a_parcel_leaves_are_part_of_the_way():
+    assert _stages(
+        (S.INFO_RECEIVED, "Shipment information received"), (S.IN_TRANSIT, "Parcel picked up by carrier"),
+        (S.CUSTOMS, "Export customs clearance complete"), (S.IN_TRANSIT, "Hand over to airline"),
+        (S.IN_TRANSIT, "Departed from origin country"), (S.IN_TRANSIT, "Arrived at destination country"),
+        (S.CUSTOMS, "Import customs clearance started"), (S.IN_TRANSIT, "Customs clearance completed"),
+        (S.IN_TRANSIT, "Arrived at sorting center"), (S.OUT_FOR_DELIVERY, "Out for delivery"), (S.DELIVERED, "Delivered"),
+    ) == [1, 2, 2, 2, 2, 2, 3, 3, 4, 4, 5]
+    # No word says whose customs they were: the flight that comes after them does.
+    before_the_flight = [(S.IN_TRANSIT, "Parcel picked up by carrier"), (S.IN_TRANSIT, "Customs clearance completed")]
+    assert _stages(*before_the_flight, (S.IN_TRANSIT, "Flight departed"), (S.IN_TRANSIT, "Arrived at destination country")) == [2, 2, 2, 2]
+    # Until that flight is told, they are taken for the destination's.
+    assert _stages(*before_the_flight) == [2, 3]
+    # In the reader's own words too.
+    assert _stages((S.IN_TRANSIT, "✉ החבילה שוחררה מהמכס במדינת המוצא"), (S.IN_TRANSIT, "✉ בתהליך מעבר")) == [2, 2]
+
+
+def test_a_step_that_says_nothing_about_place_stays_in_its_chapter():
+    asks = "💬 DHL: Für Ihre Sendung sind Einfuhrabgaben in Höhe von 14,28 € fällig. Bitte zahlen Sie online."
+    assert phases.kind_of(asks) == phases.PAYMENT
+    # Between two steps it stays where the parcel was. Before every other step it goes with the first of them.
+    assert _stages((None, asks), (S.INFO_RECEIVED, "Shipping label created"), (S.IN_TRANSIT, "Arrived at sorting center"),
+                   (S.EXCEPTION, "Delivery attempt failed"), (None, phases.PAID_MARK), (None, asks)) == [1, 1, 2, 2, 2, 2]
+    assert _stages((None, asks)) == [0]
+
+
+def test_how_far_a_package_is():
+    by_status = [phases.progress(s) for s in (S.PENDING, S.NOT_FOUND, S.INFO_RECEIVED, S.IN_TRANSIT, S.CUSTOMS,
+                                              S.OUT_FOR_DELIVERY, S.READY_FOR_PICKUP, S.DELIVERED)]
+    assert by_status == [0, 0, 1, 2, 3, 4, 4, 5]
+    assert phases.progress(S.IN_TRANSIT, phases.NEAR) == 4          # out of the destination's customs: near, not "customs"
+    assert phases.progress(S.IN_TRANSIT, phases.AT_CUSTOMS) == 3    # released, and nothing has been told since
+    assert phases.progress(S.IN_TRANSIT, phases.SHIPPED) == 2
+    assert phases.progress(S.EXCEPTION, phases.NEAR) == 4 and phases.progress(S.EXPIRED) == 2
+    assert phases.progress(S.DELIVERED, phases.ON_THE_WAY) == 5 and phases.progress(S.CUSTOMS, phases.NEAR) == 3
+
+
+def _journey(number, steps):
+    pkg, _ = tracker.add_package(number, title="Lamp")
+    with db.tx() as c:
+        for hour, (status, text) in enumerate(steps):
+            c.execute("INSERT INTO events(package_id, time, description, status, carrier) VALUES(?,?,?,?,?)",
+                      (pkg["id"], f"2026-12-01T{hour:02d}:00:00+00:00", text, status, "Made-up Post"))
+        c.execute("UPDATE packages SET status = ?, last_event = ?, last_event_time = ? WHERE id = ?",
+                  (steps[-1][0], steps[-1][1], f"2026-12-01T{len(steps) - 1:02d}:00:00+00:00", pkg["id"]))
+    page = tracker.get_package(pkg["id"])
+    card = next(p for p in tracker.list_packages() if p["id"] == pkg["id"])
+    return page, card
+
+
+def test_the_card_and_the_page_agree_on_how_far_a_package_is():
+    way = [(S.IN_TRANSIT, "Departed from origin country"), (S.IN_TRANSIT, "Arrived at destination country")]
+    # Out of the destination's customs and with the local carrier: near, on the page and on the card.
+    page, card = _journey("LP00700000000991", way + [(S.CUSTOMS, "Customs clearance in progress"),
+                                                     (S.IN_TRANSIT, "Released from customs, handed to local carrier"),
+                                                     (S.IN_TRANSIT, "Arrived at sorting center")])
+    assert page["stage"] == card["stage"] == phases.NEAR and page["status"] == S.IN_TRANSIT
+    assert [e["stage"] for e in page["events"]] == [4, 3, 3, 2, 2]      # newest first, as the page shows them
+    # Released, and nothing told since: still at the end of the customs stage.
+    page, card = _journey("LP00700000000992", way + [(S.CUSTOMS, "Customs clearance in progress"), (S.IN_TRANSIT, "Released from customs")])
+    assert page["stage"] == card["stage"] == phases.AT_CUSTOMS
+    # Customs of the country it left: on the way.
+    page, card = _journey("LP00700000000993", [(S.IN_TRANSIT, "Parcel picked up by carrier"), (S.IN_TRANSIT, "Export customs clearance complete")])
+    assert page["stage"] == card["stage"] == phases.ON_THE_WAY
+    # A package nothing was told about yet.
+    page, card = _journey("LP00700000000994", [(S.PENDING, "✉ Your order is confirmed")])
+    assert page["stage"] == card["stage"] == phases.ORDERED

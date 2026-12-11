@@ -3,6 +3,12 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.13.0 — A journey you can read at a glance
+- A package's journey is now told in chapters, one for each stage of the line at the top: Ordered, Shipped, On the way, Customs, Nearby, Delivered. A stage is named once, and what happened in it is listed under it with its time. "Now" marks the chapter the parcel is in
+- A step shows the words that told it, without a second title above it that says the same, without the order's long number, and without its source on every line: who told the journey is named once. When the words are in another language, the step's name in your language still stands above them
+- A parcel that has left the customs of the country it is going to is "Nearby" on the progress line, and its page says "On the way · Released from customs". It used to stay on "Customs"
+- Customs of the country a parcel leaves are part of the way, not the "Customs" stage
+
 ## 0.12.0 — Tax and fees to pay, with scams kept out
 - New: when the post office or a courier asks for tax, customs or a fee on a parcel, the package shows it: the sum the message names, and a button to the official site where it is paid. Your tracking number is copied as you go, to paste there. The card in the list gets a "To pay" tag
 - The button always leads to an official site from ParcelHub's own list, never to the link in the message. The list holds the post offices of 29 countries, the customs or tax authority of 16 of them, and DHL, UPS and FedEx. Every address on it was opened and read before it went in

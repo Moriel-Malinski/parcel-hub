@@ -33,6 +33,11 @@ def get_package(pid: int) -> dict | None:
         _name_last_step(pkg, home)
         # Out of customs the status is "on the way" again. The progress line should not go back for that.
         pkg["past_customs"] = any(e["status"] == S.CUSTOMS or e["kind"] == phases.CUSTOMS_DONE for e in pkg["events"])
+        # Which of the six stages each step belongs to (the app shows the journey in chapters), and how far the package is.
+        told = phases.stages(pkg["events"][::-1])[::-1]
+        for e, stage in zip(pkg["events"], told):
+            e["stage"] = stage
+        pkg["stage"] = phases.progress(pkg["status"], told[0] if told else None)
         # Tax or a fee that was asked for, with ParcelHub's reading of the request (see payments.py).
         pkg["payment"] = payments.summary(pkg["events"], carrier=pkg["carrier"], delivered_at=pkg["delivered_at"], country=home)
     return pkg
@@ -58,10 +63,31 @@ def list_packages(include_archived: bool = False) -> list[dict]:
     for p in items:
         _name_last_step(p, where[p["id"]])
         p["past_customs"] = p["id"] in been or p["last_kind"] == phases.CUSTOMS_DONE   # see get_package
+    # How far along the six stages. The status says it, except for a parcel that met customs and is "on the
+    # way" again: its steps say whether it has left the destination's customs (near) or the origin's.
+    asked = [p["id"] for p in items if p["past_customs"] and p["status"] not in phases._STAGE_OF_STATUS]
+    latest = _latest_stages(asked, where)
+    for p in items:
+        p["stage"] = phases.progress(p["status"], latest.get(p["id"]))
         mine = steps.get(p["id"])
         full = payments.summary(mine, carrier=p["carrier"], delivered_at=p["delivered_at"], country=where[p["id"]]) if mine else None
         p["payment"] = {k: full[k] for k in ("state", "amount", "verdict")} if full else None
     return items
+
+
+def _latest_stages(ids: list[int], where: dict[int, tuple]) -> dict[int, int]:
+    """For each of these packages, the stage of its latest step (see phases.stages)."""
+    out: dict[int, int] = {}
+    for start in range(0, len(ids), 500):
+        part = ids[start:start + 500]
+        steps: dict[int, list[dict]] = {}
+        for e in db.query("SELECT package_id, description, status FROM events WHERE package_id IN (%s) "
+                          "ORDER BY COALESCE(time, ''), id" % ",".join("?" * len(part)), tuple(part)):
+            e["kind"] = phases.kind_of(e["description"], e["status"], where.get(e["package_id"], ()))
+            steps.setdefault(e["package_id"], []).append(e)
+        for pid, mine in steps.items():
+            out[pid] = phases.stages(mine)[-1]
+    return out
 
 
 # Steps that can have to do with a payment: every message and email, "I've paid", and a carrier's step
