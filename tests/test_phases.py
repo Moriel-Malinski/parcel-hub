@@ -208,9 +208,11 @@ def test_how_far_a_package_is():
     assert phases.progress(S.DELIVERED, phases.ON_THE_WAY) == 5 and phases.progress(S.CUSTOMS, phases.NEAR) == 3
 
 
-def _journey(number, steps):
+def _journey(number, steps, country=None):
     pkg, _ = tracker.add_package(number, title="Lamp")
     with db.tx() as c:
+        if country:     # a parcel that is sent and received in one country
+            c.execute("UPDATE packages SET origin_country = ?, dest_country = ? WHERE id = ?", (country, country, pkg["id"]))
         for hour, (status, text) in enumerate(steps):
             c.execute("INSERT INTO events(package_id, time, description, status, carrier) VALUES(?,?,?,?,?)",
                       (pkg["id"], f"2026-12-01T{hour:02d}:00:00+00:00", text, status, "Made-up Post"))
@@ -238,3 +240,29 @@ def test_the_card_and_the_page_agree_on_how_far_a_package_is():
     # A package nothing was told about yet.
     page, card = _journey("LP00700000000994", [(S.PENDING, "✉ Your order is confirmed")])
     assert page["stage"] == card["stage"] == phases.ORDERED
+
+
+def test_a_card_reads_the_steps_the_way_the_page_does():
+    """Some carriers never say "in customs", only that the parcel was released. The card then has to read the
+    steps as the page does, or the two tell different stories about one parcel."""
+    way = [(S.IN_TRANSIT, "Departed from origin country"), (S.IN_TRANSIT, "Arrived at destination country")]
+    page, card = _journey("LP00700000000995", way + [(S.IN_TRANSIT, "Released from customs"), (S.IN_TRANSIT, "Arrived at sorting center")])
+    assert page["stage"] == card["stage"] == phases.NEAR
+    assert page["past_customs"] is True and card["past_customs"] is True
+    # The same, told in Hebrew.
+    page, card = _journey("LP00700000000996", [(S.IN_TRANSIT, "המשלוח המריא לישראל"), (S.IN_TRANSIT, "החבילה שוחררה מהמכס"),
+                                               (S.IN_TRANSIT, "החבילה הגיעה למרכז המיון")])
+    assert page["stage"] == card["stage"] == phases.NEAR
+    # Customs that only the words of a step tell of, and a problem after the release.
+    page, card = _journey("LP00700000000997", way + [(S.IN_TRANSIT, "Held at customs"), (S.IN_TRANSIT, "Arrived at sorting center")])
+    assert page["stage"] == card["stage"] == phases.NEAR
+    page, card = _journey("LP00700000000998", way + [(S.IN_TRANSIT, "Released from customs"), (S.EXCEPTION, "Delivery attempt failed")])
+    assert page["stage"] == card["stage"] == phases.AT_CUSTOMS
+    # Sent and received in one country, and yet a step tells of customs: six stages on the page and on the card.
+    page, card = _journey("LP00700000000999", [(S.IN_TRANSIT, "Parcel picked up by carrier"), (S.IN_TRANSIT, "Released from customs"),
+                                               (S.IN_TRANSIT, "Arrived at sorting center")], country="IL")
+    assert page["domestic"] is False and card["domestic"] is False
+    assert page["past_customs"] is True and card["past_customs"] is True
+    # ...and without such a step it has five.
+    page, card = _journey("LP00700000001000", [(S.IN_TRANSIT, "Parcel picked up by carrier"), (S.IN_TRANSIT, "Arrived at sorting center")], country="IL")
+    assert page["domestic"] is True and card["domestic"] is True

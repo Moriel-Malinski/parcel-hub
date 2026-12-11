@@ -3,6 +3,22 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.15.2 — Hebrew and Arabic line up, and every language fits a small phone
+- Hebrew: "לפני שעתיים (2)" is now "לפני שעתיים". The browser's own Hebrew wording says the count again in brackets after "an hour ago" and "two hours ago"; ParcelHub takes it out
+- The last half minute before the hour read "60 minutes ago", and the last half hour before a full day "24 hours ago". They now read "1 hour ago" and "yesterday"
+- Hebrew and Arabic: the parcel number stood on the left of its card and of the package's page, away from the title above it. It now stands under the title with the other lines (the number itself is still written left to right)
+- Hebrew and Arabic, small things that were mirrored wrongly: the line under the top bar fills from the right as you scroll; the line beside a group's title starts at the title; an English note inside a Hebrew screen keeps its full stop at its end; "Settings ← Security" in the guide reads in that order; the hint in an empty number or key field reads in the right order
+- A card and its package page could tell two stories about one parcel. When a carrier never said "in customs" and only "released from customs", and the parcel then moved on, the page said "Nearby" and the card "On the way". The card now reads the steps the way the page does
+- The names of the stations on a package's page were cut off at the edge where they did not fit side by side: in Ukrainian on a 360px-wide phone, in Russian too on a 320px one, and in nine languages (German, English, Spanish, French, Italian, Portuguese, Russian, Turkish, Ukrainian) on a smaller screen or with enlarged letters. The names now get smaller letters when they do not fit, only as much as they need; on a very small screen long names break
+- Help: the explanations of the statuses were cut off at the edge in Russian and Ukrainian on a 360px-wide phone, and in up to ten languages on a smaller screen or with enlarged letters. On a narrow phone each explanation now stands under its status
+- On a small phone, or with large letters, a card's name was squeezed to one letter a line beside a long status word. The status now goes to a line of its own when the two do not fit side by side. The same was true of the details of a package (names of the rows left the values no room)
+- A long link inside a message was cut off at the edge on a 320px-wide phone, and with enlarged letters on a wider one. It now breaks onto the next line
+- Settings: the field for a carrier's key was squeezed to a sliver beside its buttons in the languages whose buttons are long (Italian, French, Turkish, Spanish, Portuguese), and its hint was cut in most languages, Hebrew among them. The buttons now go to the next line when the field has no room, and a hint that is still too long ends with "…"
+- On a small phone the three buttons of the top bar were squeezed, down to half their width. Now the name and the gaps get a little smaller first, the buttons stay wide enough to press, and only then is the name cut short
+- On a computer: a card no longer twitches when the mouse is at its left or right edge. It tilts toward the mouse, the tilt moved its edge from under the mouse, and it straightened and tilted again at every small movement
+- When an update is waiting (or the tracking quota runs low), its banner came a moment after the list and pushed the whole list down each time you came back to it. It is now drawn together with the list
+- All of this was looked for in the app's 15 languages at phone, tablet and computer sizes, with normal and with enlarged letters: 2,730 screens were measured before the changes and again after them. Before, text was cut off or out of its box on 234 of them (none at 412px wide with normal letters); after, on none
+
 ## 0.15.1 — The top bar no longer flickers
 - When the list was only a little taller than the screen (two packages, on some phones), the top bar and the line under it flickered without end once the page was scrolled to its end. The bar shrinks as you scroll, and that made the page shorter: the page sprang back, the bar grew, the page could scroll again, and so on. The page now keeps its height when the bar shrinks
 - The bar grows back only near the very top of the page, so it does not switch back and forth while a finger rests at the edge

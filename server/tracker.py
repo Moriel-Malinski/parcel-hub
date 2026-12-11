@@ -65,14 +65,16 @@ def list_packages(include_archived: bool = False) -> list[dict]:
     been = {e["package_id"] for e in db.query("SELECT DISTINCT package_id FROM events WHERE status = ?", (S.CUSTOMS,))}
     for p in items:
         _name_last_step(p, where[p["id"]])
-        p["past_customs"] = p["id"] in been or p["last_kind"] == phases.CUSTOMS_DONE   # see get_package
         p["told_by_messages"] = told_by_messages(p)
-        p["domestic"] = is_domestic(p)
-    # How far along the six stages. The status says it, except for a parcel that met customs and is "on the
-    # way" again: its steps say whether it has left the destination's customs (near) or the origin's.
-    asked = [p["id"] for p in items if p["past_customs"] and p["status"] not in phases._STAGE_OF_STATUS]
-    latest = _latest_stages(asked, where)
+    # How far along the six stages. The status says it, except for a parcel that is "on the way" (or has a
+    # problem, or whose tracking ran out): its steps say whether it has left the destination's customs and is
+    # near. And a delivery that looks as if it stays inside one country does not, if a step tells of customs.
+    # The steps of those packages are read, so that a card says what the package's page says (get_package).
+    asked = [p["id"] for p in items if p["status"] not in phases._STAGE_OF_STATUS or is_domestic(p)]
+    latest, released = _latest_stages(asked, where)
     for p in items:
+        p["past_customs"] = p["id"] in been or p["id"] in released or p["last_kind"] == phases.CUSTOMS_DONE
+        p["domestic"] = is_domestic(p)
         p["stage"] = phases.progress(p["status"], latest.get(p["id"]))
         mine = steps.get(p["id"])
         full = payments.summary(mine, carrier=p["carrier"], delivered_at=p["delivered_at"], country=where[p["id"]]) if mine else None
@@ -80,9 +82,11 @@ def list_packages(include_archived: bool = False) -> list[dict]:
     return items
 
 
-def _latest_stages(ids: list[int], where: dict[int, tuple]) -> dict[int, int]:
-    """For each of these packages, the stage of its latest step (see phases.stages)."""
+def _latest_stages(ids: list[int], where: dict[int, tuple]) -> tuple[dict[int, int], set[int]]:
+    """For each of these packages, the stage of its latest step (see phases.stages), and which of them
+    have a step that tells of the release from customs."""
     out: dict[int, int] = {}
+    released: set[int] = set()
     for start in range(0, len(ids), 500):
         part = ids[start:start + 500]
         steps: dict[int, list[dict]] = {}
@@ -92,7 +96,9 @@ def _latest_stages(ids: list[int], where: dict[int, tuple]) -> dict[int, int]:
             steps.setdefault(e["package_id"], []).append(e)
         for pid, mine in steps.items():
             out[pid] = phases.stages(mine)[-1]
-    return out
+            if any(e["kind"] == phases.CUSTOMS_DONE for e in mine):
+                released.add(pid)
+    return out, released
 
 
 # Steps that can have to do with a payment: every message and email, "I've paid", and a carrier's step
