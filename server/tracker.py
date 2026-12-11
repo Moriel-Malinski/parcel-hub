@@ -5,7 +5,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import db, payments, phases, settings
+from . import db, orders, payments, phases, settings
 from . import statuses as S
 from .detect import guess_carrier, mentions, normalize
 from . import carriers, email_tracking
@@ -36,6 +36,7 @@ def get_package(pid: int) -> dict | None:
         pkg["past_customs"] = any(e["status"] == S.CUSTOMS or e["kind"] == phases.CUSTOMS_DONE for e in pkg["events"])
         # Which of the six stages each step belongs to (the app shows the journey in chapters), and how far the package is.
         pkg["told_by_messages"] = told_by_messages(pkg)
+        pkg["domestic"] = is_domestic(pkg)
         told = phases.stages(pkg["events"][::-1])[::-1]
         for e, stage in zip(pkg["events"], told):
             e["stage"] = stage
@@ -66,6 +67,7 @@ def list_packages(include_archived: bool = False) -> list[dict]:
         _name_last_step(p, where[p["id"]])
         p["past_customs"] = p["id"] in been or p["last_kind"] == phases.CUSTOMS_DONE   # see get_package
         p["told_by_messages"] = told_by_messages(p)
+        p["domestic"] = is_domestic(p)
     # How far along the six stages. The status says it, except for a parcel that met customs and is "on the
     # way" again: its steps say whether it has left the destination's customs (near) or the origin's.
     asked = [p["id"] for p in items if p["past_customs"] and p["status"] not in phases._STAGE_OF_STATUS]
@@ -199,9 +201,25 @@ def update_package(pid: int, fields: dict) -> None:
         c.execute(f"UPDATE packages SET {sets} WHERE id = ?", (*allowed.values(), pid))
 
 
+DISMISSED_KEY = "orders_dismissed"   # orders the reader deleted before they had a parcel number
+KEEP_DISMISSED = 200
+
+
 def delete_package(pid: int) -> None:
+    pkg = db.one("SELECT order_ref, store, handle_only FROM packages WHERE id = ?", (pid,))
     with db.tx() as c:
         c.execute("DELETE FROM packages WHERE id = ?", (pid,))
+    # An order that is deleted while it has no parcel number is not a parcel to the reader (a ticket, a plan,
+    # something bought for another address). Its next email must not start it again.
+    if pkg and pkg["handle_only"] and pkg["order_ref"]:
+        items = [i for i in db.kv_get(DISMISSED_KEY, []) if i["ref"] != pkg["order_ref"]]
+        items.insert(0, {"ref": pkg["order_ref"], "shop": pkg["store"]})
+        db.kv_set(DISMISSED_KEY, items[:KEEP_DISMISSED])
+
+
+def order_dismissed(found: list[str], shop: str | None) -> bool:
+    """Did the reader delete the order that a text with these order numbers, from this shop, is about?"""
+    return any(orders.belongs(i["ref"], i.get("shop"), found, shop) for i in db.kv_get(DISMISSED_KEY, []))
 
 
 def _apply(pkg: dict, res: TrackResult, provider_name: str) -> None:
@@ -253,23 +271,73 @@ def told_by_messages(pkg: dict) -> bool:
     return bool(pkg.get("handle_only")) or (pkg["source"] == "sms" and number.isdigit() and len(number) < 12)
 
 
-def add_unnumbered(store: str, when: str) -> dict:
-    """A parcel a courier told of by message without giving its number.
+def is_domestic(pkg: dict) -> bool:
+    """A delivery inside one country. It meets no customs, so its progress line has five stages, not six.
 
-    It is kept under a handle made of the sender's name and the day, until a message tells its number
-    (give_number). The handle is not a tracking number: it is never shown and never looked up.
+    Known in three ways. The carrier named the same country at both ends. Or a courier inside the country
+    told of the parcel by message: it is in the country now, whatever came before. Or the shop that
+    confirmed the order has its address in the reader's own country (set_local). A step at customs says
+    otherwise, and wins. When nothing is known the line keeps its customs stage.
     """
-    base = f"{re.sub(r'[^A-Z0-9]', '', store.upper())[:20] or 'PARCEL'}-{when[2:10].replace('-', '')}"
+    if pkg.get("past_customs") or pkg["status"] == S.CUSTOMS:
+        return False
+    origin, dest = (pkg.get("origin_country") or "").upper(), (pkg.get("dest_country") or "").upper()
+    if origin and dest:
+        return origin == dest
+    # An order with no parcel number says nothing about where it comes from. A courier's own message does.
+    return told_by_messages(pkg) and not (pkg.get("handle_only") and pkg.get("order_ref"))
+
+
+def set_local(pid: int, country: str | None) -> None:
+    """The shop that confirmed this order is in the reader's own country: the parcel starts and ends there.
+    Kept only while nothing else is known; what a carrier tells later replaces it."""
+    if country:
+        with db.tx() as c:
+            c.execute("UPDATE packages SET origin_country = ?, dest_country = COALESCE(dest_country, ?) "
+                      "WHERE id = ? AND origin_country IS NULL", (country, country, pid))
+
+
+def add_unnumbered(store: str | None, when: str | None, *, source: str = "sms", order_ref: str | None = None,
+                   subject: str | None = None, order_date: str | None = None) -> dict:
+    """A parcel that was told of without its number: by a courier's message, or by a shop that confirmed an order.
+
+    It is kept under a handle made of the sender's name and the day, until its number is told
+    (give_number). The handle is not a tracking number: it is never shown and never looked up.
+    An order keeps its order number (`order_ref`): what is said about that order later joins it.
+    """
+    when = when or db.now_iso()
+    name = re.sub(r"[^A-Z0-9]", "", (store or "").upper())[:20] or ("ORDER" if order_ref else "PARCEL")
+    base = f"{name}-{when[2:10].replace('-', '')}"
     handle, n = base, 1
     while db.one("SELECT 1 AS x FROM packages WHERE tracking_number = ?", (handle,)):
         n += 1
         handle = f"{base}-{n}"
     now = db.now_iso()
     with db.tx() as c:
-        cur = c.execute("INSERT INTO packages(tracking_number, store, source, status, handle_only, created_at, updated_at) "
-                        "VALUES(?,?,?,?,1,?,?)", (handle, store, "sms", S.PENDING, now, now))
+        cur = c.execute("INSERT INTO packages(tracking_number, title, store, source, email_subject, order_date, order_ref, "
+                        "status, handle_only, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?)",
+                        (handle, (subject or "")[:120] or None, store, source, (subject or "")[:200] or None,
+                         order_date or when[:10], order_ref, S.PENDING, now, now))
         pid = cur.lastrowid
     return db.one("SELECT * FROM packages WHERE id = ?", (pid,))
+
+
+def order_awaiting_number(found: list[str], shop: str | None) -> dict | None:
+    """The order a text is about, when that order still has no parcel number. Told by the order's number only:
+    "the same shop" is not enough to give one parcel's number to another."""
+    if not found:
+        return None
+    for p in db.query("SELECT * FROM packages WHERE handle_only = 1 AND order_ref IS NOT NULL ORDER BY id DESC"):
+        if orders.belongs(p["order_ref"], p["store"], found, shop):
+            return p
+    return None
+
+
+def set_order_ref(pid: int, ref: str | None) -> None:
+    """A package learns the number of its order, when it has none."""
+    if ref:
+        with db.tx() as c:
+            c.execute("UPDATE packages SET order_ref = ? WHERE id = ? AND order_ref IS NULL", (ref, pid))
 
 
 def give_number(pid: int, number: str) -> dict | None:

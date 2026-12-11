@@ -10,7 +10,7 @@ nothing is stored.
 import re
 from functools import lru_cache
 
-from . import payments
+from . import orders, payments
 from . import statuses as S
 
 LABEL = "label"                # label created, order registered
@@ -40,9 +40,10 @@ OUT_FOR_DELIVERY = "out_for_delivery"  # with the courier
 TRANSIT = "transit"                    # somewhere on the way
 PAID = "paid"                          # what was asked for has been paid
 SCAM = "scam"                          # a message whose link imitates an official site
+ORDER = "order"                        # the shop says it got the order (orders.py)
 
 PHASE_OF_KIND = {WAREHOUSE_IN: WAREHOUSE, WAREHOUSE_OUT: WAREHOUSE, PLANE_OUT: PLANE, PLANE_IN: PLANE,
-                 CUSTOMS_DONE: CUSTOMS, OUT_FOR_DELIVERY: TRUCK, TRANSIT: TRUCK, PAID: PAYMENT, SCAM: PROBLEM}
+                 CUSTOMS_DONE: CUSTOMS, OUT_FOR_DELIVERY: TRUCK, TRANSIT: TRUCK, PAID: PAYMENT, SCAM: PROBLEM, ORDER: LABEL}
 KINDS = [k for k in ALL if k != TRUCK] + list(PHASE_OF_KIND)
 
 # A step's own status settles the phase when it is one of these.
@@ -148,6 +149,8 @@ def kind_of(description: str | None, status: str | None = None, home: tuple = ()
         if payments.is_request(text):
             return PAYMENT
     kind = BY_STATUS.get(status)
+    if not kind and source and status == S.PENDING and orders.CONFIRMED.search(text):
+        return ORDER                # "we got your order": the start of the journey, whatever else the words bring to mind
     if not kind:
         kind = next((k for k, pattern in BY_WORDING if pattern.search(text)), None)
     if not kind:
@@ -206,10 +209,12 @@ def stages(steps: list[dict]) -> list[int]:
                 here, arrived = AT_CUSTOMS, True
         elif kind in _MOVING or (status == S.IN_TRANSIT and kind in _SILENT):
             here = NEAR if arrived else ON_THE_WAY
+        elif kind == ORDER:
+            here = ORDERED if stage is None else None    # the shop's confirmation: where a journey starts, never a step back
         elif status == S.INFO_RECEIVED or kind == LABEL:
             here = max(stage or ORDERED, SHIPPED)
         elif status == S.PENDING and stage is None and kind in _SILENT:
-            here = ORDERED                          # the shop's confirmation of the order
+            here = ORDERED                          # an email about the order before anything moved
         if here is not None:
             stage = here
         out.append(stage)

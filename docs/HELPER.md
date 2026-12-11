@@ -11,7 +11,7 @@ Android only. An iPhone does not let any app read text messages.
 ## What the helper does, and what it does not
 
 - It reads incoming SMS, and/or notifications from the apps you tick (the messages app, WhatsApp). Both switches start off, and you can turn them off again at any time.
-- It sends a message only when it looks like a delivery notice: it has a tracking number, or words such as *parcel*, *courier*, *חבילה*, *שליח*. Sign-in codes and advertisements are never sent. Every other message stays on the phone.
+- It sends a message only when it looks like a delivery notice: it has a tracking number, or words such as *parcel*, *courier*, *חבילה*, *שליח*. From version 0.3 it also sends a shop's word that it got your order ("your order 1234 was received", "thank you for your order"), which is where a delivery starts. Sign-in codes and advertisements are never sent. Every other message stays on the phone.
 - It talks to one address only: your ParcelHub. Not to GitHub, not to the developer, not to anyone else.
 - Its key can do one thing: hand a message to ParcelHub. It cannot read your packages, your settings or anything else.
 - It never replies to, deletes or changes a message.
@@ -66,6 +66,7 @@ The helper uses the same address your phone used to open ParcelHub. If you want 
 | mentions the tracking number or order number of one of your packages | adds it as a step in that package's journey, marked 💬 |
 | is about a delivery and has a tracking number ParcelHub doesn't know | adds that package |
 | names a parcel and gives the courier's own number, in the courier's words: "משלוח מספר 123456789", "חבילתך מס' 87654321", "parcel no. 4455667788" | adds that package. Its journey is told by the messages: see [Deliveries inside your country](#deliveries-inside-your-country) |
+| is a shop's confirmation of an order: "הזמנתך 1234 התקבלה", "your order #1234 is confirmed", "thank you for your purchase" | adds the order as a package marked "Ordered", with no tracking number yet. The shop's emails and later messages about that order join it, and so does the tracking number when it comes: see [Orders](ORDERS.md). A meal, a ticket and a subscription add nothing |
 | has no number, and comes from a sender that has been telling about one open package | adds it as a step in that package's journey |
 | has no number, is an SMS a company sent under its name, and says "parcel" plainly: "החבילה שלך נאספה ותגיע בימים הקרובים" | adds a package with no number yet, named after the sender. When that sender tells the number, the package gets it |
 | asks for money (tax, customs, a fee) for a parcel that is not in ParcelHub | no package is added; it is listed under *Latest messages* with an "Add package" button, in case the parcel is yours |
@@ -86,11 +87,13 @@ A courier that delivers inside one country often tells of a parcel by text messa
 - Later messages with that number become steps of its journey. So do messages without a number from the same sender, as long as that sender is telling about one open package only. With two open packages of one courier, nobody can tell which of them "the courier is on his way" is about, and the message is left under *Latest messages*.
 - A number is matched as a whole. `87654321` inside a phone number, or inside another parcel's longer number, is not this parcel.
 - Tracking sites are not asked about a courier's own short number (fewer than 12 digits). They mostly do not know it, and a site that guesses a carrier from nine digits can answer with a stranger's parcel. The package's page says that its journey is told by messages.
-- An order's number ("הזמנה מספר 12345") is not a parcel's number and adds nothing by itself.
+- A parcel that a courier inside the country tells of meets no customs any more, so its progress line has five stages, without "Customs".
+- An order's number ("הזמנה מספר 12345") is not a parcel's number and is never used as one. A shop's confirmation of an order does add the order, with no tracking number yet: see [Orders](ORDERS.md).
 
 What still slips through:
 
 - The helper decides on the phone which messages leave it. A message with an opt-out line ("להסרה") and no tracking number in a shape the helper knows stays on the phone, even when it names a courier's number.
+- A helper older than 0.3 keeps a shop's "your order was received" on the phone, because it has no word about a delivery. Open the helper, find the message and press **Send to ParcelHub**, or install the newer helper.
 - The same parcel can appear twice: once under the number from the shop's email, and once under the number the local courier gives it in a text message. ParcelHub does not join them, because a wrong guess would hide a parcel. Delete the one you do not need.
 
 ## How long messages are kept

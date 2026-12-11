@@ -307,6 +307,7 @@ html.on-package { overscroll-behavior-y: contain; }  /* the browser's own pull-t
 .hero .eta b { color: var(--text); text-shadow: 0 0 14px rgba(34, 230, 255, 0.6); font-size: 1.1rem; }
 
 .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin: 20px 0 6px; }
+.steps.five { grid-template-columns: repeat(5, 1fr); }   /* a delivery inside one country: no customs stage */
 .step { text-align: center; font-size: .66rem; color: var(--muted); letter-spacing: .02em; }
 .step .bar { height: 5px; border-radius: 99px; background: var(--track); margin-bottom: 7px; position: relative; }
 .step.done .bar { background: var(--c, var(--accent)); box-shadow: 0 0 10px var(--c, var(--accent)); }
@@ -848,6 +849,11 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
   background: var(--stop), var(--stop), var(--stop), var(--stop), var(--stop), var(--stop);
   background-size: 6px 6px; background-repeat: no-repeat;
   background-position: 0% 50%, 20% 50%, 40% 50%, 60% 50%, 80% 50%, 100% 50%;
+}
+.track.five::before {  /* a delivery inside one country: no customs station */
+  background: var(--stop), var(--stop), var(--stop), var(--stop), var(--stop);
+  background-size: 6px 6px; background-repeat: no-repeat;
+  background-position: 0% 50%, 25% 50%, 50% 50%, 75% 50%, 100% 50%;
 }
 [dir="rtl"] .track-fill { background: linear-gradient(270deg, color-mix(in srgb, var(--c) 30%, transparent), var(--c)); }
 

@@ -16,6 +16,7 @@ ParcelHub puts them together:
 - **Estimated arrival** and days since you ordered.
 - **"Stuck" warning** when a package hasn't moved for a week.
 - **Gmail import**: reads shipping emails and adds the tracking numbers by itself.
+- **Orders from the moment you place them**: the shop's confirmation ("your order 1234 was received", "thank you for your order") adds the order at once, marked "Ordered", before any tracking number exists. The number joins the same package when it comes. From Gmail and from text messages, read in 18 languages; a meal, a ticket and a subscription are left out. See [docs/ORDERS.md](docs/ORDERS.md).
 - **Tracking from email**: "shipped", "arrived", "out for delivery", "ready for pickup" and "delivered" emails from shops and couriers become steps in the package's journey, linked by tracking number or order number. Works even for carriers no tracking service knows.
 - **Ask your AI assistant**: a built-in plugin (MCP server) lets Claude, Cursor and other assistants answer "when is my AliExpress order coming?" from your ParcelHub. See [docs/AI_AGENTS.md](docs/AI_AGENTS.md).
 - **Paste anything**: paste an SMS or email and it picks out the tracking numbers.
@@ -105,7 +106,7 @@ Full guide, including free HTTPS with `tailscale serve`: [docs/TAILSCALE.md](doc
 
 ## Gmail
 
-ParcelHub uses Gmail's IMAP with an **app password** (Google Account → Security → 2-Step Verification → App passwords). No Google Cloud project is needed. It opens your mail **read-only**, searches the last 30 days (configurable) for shipping emails, and checks again every hour. It never changes, moves, or sends anything.
+ParcelHub uses Gmail's IMAP with an **app password** (Google Account → Security → 2-Step Verification → App passwords). No Google Cloud project is needed. It opens your mail **read-only**, searches the last 30 days (configurable) for shipping emails and order confirmations, and checks again every hour. It never changes, moves, or sends anything.
 
 ## Configuration
 
@@ -138,6 +139,7 @@ server/            FastAPI backend
   tracker.py       add / refresh packages, background schedule
   gmail.py         Gmail IMAP scanner
   detect.py        tracking-number detection (UPU S10 check digits, UPS, Cainiao, Temu/Gaash, …)
+  orders.py        a shop's confirmation of an order: the wording of each language, and what is not a parcel
   payments.py      requests to pay tax or fees: how they are read, and how scams are told apart
   payees.py        who is paid, country by country: the only addresses ParcelHub opens for a payment
   paywords.py      the words a request to pay is made of, language by language

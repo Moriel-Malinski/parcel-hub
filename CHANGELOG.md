@@ -3,6 +3,20 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.15.0 — An order shows up as soon as you place it
+- A new order used to stay out of ParcelHub until the parcel had a tracking number. Many shops send that number days later, and some never do. Now the shop's confirmation ("your order 1234 was received", "thank you for your order", "receipt for your order") adds the order at once, marked "Ordered", with the shop's name and the order number, and "no number yet" where the tracking number will be
+- It works from Gmail and from text messages. An email and a message about the same order make one package, whichever comes first
+- When the tracking number comes, in an email or a message that names the order, the same package gets it and goes on from there. No second package is added
+- Gmail is now also asked for emails that have the word for an order and no word about a delivery. Such an email ("Receipt for your order no. 1234", with nothing else in it) was not read at all
+- Confirmations are read in the app's 15 languages, and in Dutch, Polish and Swedish. The wording was checked against what large shop platforms send by default. Hebrew and English were tried on real emails and messages; the others on sample sentences only
+- Not every order is a parcel. A meal, a food app's receipt, a flight, a hotel, a ticket, a subscription, an app store's receipt and a hosting plan add nothing. Neither does an order that is more than a week old, an email that asks what you thought of an old order, or one that says an order was cancelled
+- A short order number such as "#1001" counts only together with its shop, because every shop has an order 1001
+- If an order that is not a parcel still gets in, delete it. ParcelHub remembers, and that order's next email does not add it again
+- A delivery inside one country has no "Customs" stage any more: its line goes Ordered, Shipped, On the way, Nearby, Delivered. ParcelHub knows such a delivery when the shop that confirmed the order has its address in your own country (its address ends with your country's ending, such as .co.il), when a courier inside the country told of the parcel by text message, or when the carrier names the same country at both ends. A parcel from abroad, and one ParcelHub knows nothing about, keeps all six stages
+- An email you sent to yourself (a note, a digest of your other emails) no longer becomes a step of a journey and starts no order. Tracking numbers in it are still taken
+- The phone helper's rule knows an order's confirmation too, so such a text message can leave the phone. That needs the helper's next build (0.3); until it is installed, press "Send to ParcelHub" on the message in the helper
+- After this update ParcelHub reads the last 30 days of email once more. See docs/ORDERS.md for what starts an order, what does not, and what still slips through
+
 ## 0.14.0 — Parcels that start from a text message, and deliveries inside your country
 - A text message that names a parcel and gives the courier's own number now adds the package: "משלוח מספר 123456789", "חבילתך מס' 87654321", "DHL: משלוח 1234567890", "parcel no. 4455667788". Until now a message added a package only for a number in a shape tracking sites know, or right after the words "tracking number"
 - A message without a number joins the package its sender has been telling about, when that sender has one open package: "the courier is on his way" becomes a step of that parcel's journey
