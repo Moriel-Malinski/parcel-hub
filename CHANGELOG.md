@@ -3,6 +3,10 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.15.1 — The top bar no longer flickers
+- When the list was only a little taller than the screen (two packages, on some phones), the top bar and the line under it flickered without end once the page was scrolled to its end. The bar shrinks as you scroll, and that made the page shorter: the page sprang back, the bar grew, the page could scroll again, and so on. The page now keeps its height when the bar shrinks
+- The bar grows back only near the very top of the page, so it does not switch back and forth while a finger rests at the edge
+
 ## 0.15.0 — An order shows up as soon as you place it
 - A new order used to stay out of ParcelHub until the parcel had a tracking number. Many shops send that number days later, and some never do. Now the shop's confirmation ("your order 1234 was received", "thank you for your order", "receipt for your order") adds the order at once, marked "Ordered", with the shop's name and the order number, and "no number yet" where the tracking number will be
 - It works from Gmail and from text messages. An email and a message about the same order make one package, whichever comes first
