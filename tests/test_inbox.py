@@ -106,6 +106,130 @@ def test_messages_that_are_not_about_a_known_delivery_are_ignored():
     assert db.one("SELECT COUNT(*) n FROM packages")["n"] == before
 
 
+_clock = [0]
+
+
+def sms(sender: str, text: str, source: str = "sms", app: str | None = None) -> dict:
+    """One message from the phone, each a minute after the one before."""
+    _clock[0] += 1
+    return inbox.handle(source=source, app=app, sender=sender, text=text, when=f"2026-12-11T10:{_clock[0]:02d}:00+00:00")
+
+
+def test_a_couriers_own_number_starts_a_package():
+    # Couriers inside a country number a parcel for themselves and say it in their own words.
+    for sender, text, number in (
+            ("CHEETAH", "שלום, משלוח מספר 700123456 מחברת KSP בדרכו אליך וצפוי להגיע תוך 3 ימי עסקים", "700123456"),
+            ("HFD", "HFD: חבילתך מס' 70087654 מ-ZARA נקלטה אצלנו ותימסר בימים הקרובים", "70087654"),
+            ("PickUp", "חבילה מס׳ 7004455667 ממתינה לך בנקודת האיסוף סופר השכונה", "7004455667"),
+            ("ParcelCo", "Your parcel no. 7005566778 is on its way and will arrive tomorrow", "7005566778"),
+            ("FedEx", "FedEx: המשלוח שלך 794600001234 בדרך. מסירה צפויה 14/12", "794600001234")):
+        out = sms(sender, text)
+        assert out["result"] == "added", text
+        row = db.one("SELECT * FROM packages WHERE tracking_number = ?", (number,))
+        assert row["source"] == "sms" and row["store"] == sender and not row["handle_only"]
+        # Tracking sites are asked about a number only when its shape is one they may know.
+        assert tracker.told_by_messages(row) == (number != "794600001234")
+        assert tracker.get_package(row["id"])["told_by_messages"] == tracker.told_by_messages(row)
+
+    before = db.one("SELECT COUNT(*) n FROM packages")["n"]
+    for sender, text in (
+            ("Wolt", "ההזמנה שלך מ-Wolt בדרך! השליח יגיע בעוד 12 דקות"),                    # a meal
+            ("NEXT", "לקוח יקר, הזמנתך מספר 70055512 מאתר Next יצאה למשלוח"),              # an order's number is not a parcel's
+            ("SALE", "משלוח חינם בקנייה מעל 199 ש״ח! מבצע סוף שנה על כל חבילה"),            # an advertisement
+            ("HFD", "קוד האימות שלך לקבלת חבילה מס' 70011111 הוא 482913"),                  # a code is never used
+            ("0501112222", "לתיאום משלוח 0501234567 חייגו אלינו"),                          # a phone number
+            ("Shop", "Your package 12-05 was delivered")):                                 # no number, and nothing left to follow
+        assert sms(sender, text)["result"] == "ignored", text
+    assert db.one("SELECT COUNT(*) n FROM packages")["n"] == before
+
+
+def test_a_number_is_matched_as_a_whole():
+    from server.detect import find_numbers, mentions
+    assert mentions("PARCEL 70087654 IS HERE", "70087654") and mentions("TRACK/70087654?X=1", "70087654")
+    assert not mentions("CALL 0570087654", "70087654") and not mentions("LP0070087654012", "70087654")
+    assert find_numbers("לתיאום מסירה חייגו 0501234567 או 972501234567") == []
+    assert find_numbers("AWB 7001234567 arrives tomorrow") == [("7001234567", "tracking")]
+    # A short number sits inside longer ones. A message about another parcel is not a step of this one.
+    short = db.one("SELECT id FROM packages WHERE tracking_number = '70087654'")["id"]
+    steps = lambda: db.one("SELECT COUNT(*) n FROM events WHERE package_id = ?", (short,))["n"]      # noqa: E731
+    had = steps()
+    out = sms("AliExpress", "שלום רב, חבילה חדשה בדרך אליך! מספר מעקב: LP0070087654012")
+    assert out["result"] == "added" and out["package"] == "LP0070087654012" and steps() == had
+
+
+def test_the_next_message_of_a_sender_joins_its_package():
+    # A package from an email, say: its carrier is known by name, and that carrier's messages give no number.
+    pkg, _ = tracker.add_package("LP00710000000777", store="Shopy", carrier="Shopy / Zoom Express")
+    out = sms("ZoomExpress", "שלום, השליח של זום בדרך אליך עם החבילה ויגיע עד 14:00")
+    assert (out["result"], out["package_id"]) == ("step", pkg["id"])
+    assert tracker.get_package(pkg["id"])["events"][0]["carrier"] == "SMS · ZoomExpress"
+    # A person's number: only a package it told about before.
+    assert sms("0507770000", "החבילה LP00710000000777 אצלי, אני בדרך אליך")["result"] == "step"
+    assert sms("0507770000", "השליח הגיע, החבילה מחכה ליד הדלת")["package_id"] == pkg["id"]
+    assert sms("0507771111", "השליח הגיע, החבילה מחכה ליד הדלת למטה")["result"] == "ignored"
+    assert sms("", "השליח כבר הגיע, החבילה מחכה ליד הדלת בקומה למטה")["result"] == "ignored"      # no sender: nobody to recognise
+    # Two open packages of the same sender: nobody can tell which one is meant.
+    other, _ = tracker.add_package("LP00710000000888", store="Shopy", carrier="Zoom Express")
+    assert sms("ZoomExpress", "החבילה שלך נמסרה בהצלחה, תודה שבחרת בנו")["result"] == "ignored"
+    # An advertisement of a sender we know is not a step.
+    with db.tx() as c:
+        c.execute("UPDATE packages SET archived = 1 WHERE id = ?", (other["id"],))
+    assert sms("ZoomExpress", "מבצע! משלוח חינם לחבילה הבאה שלך עם קופון ZOOM10")["result"] == "ignored"
+    assert sms("ZoomExpress", "החבילה שלך נמסרה בהצלחה, תודה שבחרת בנו. זום")["package_id"] == pkg["id"]
+    assert tracker.get_package(pkg["id"])["status"] == "delivered"
+
+
+def test_a_company_tells_of_a_parcel_without_a_number():
+    out = sms("MahirLi", "מהיר לי: החבילה שלך מ-Shein נאספה ותגיע אליך בימים הקרובים")
+    assert out["result"] == "added" and out["package"] == "MahirLi"       # it goes by its sender, never by the made-up handle
+    row = db.one("SELECT * FROM packages WHERE id = ?", (out["package_id"],))
+    assert row["handle_only"] == 1 and row["store"] == "MahirLi" and row["status"] == "in_transit"
+    page = tracker.get_package(row["id"])
+    assert page["handle_only"] and page["told_by_messages"]
+    assert next(p for p in tracker.list_packages() if p["id"] == row["id"])["told_by_messages"]
+    # Its handle is not a number: no message matches it, and no tracking site is asked.
+    assert sms("Other", f"package {row['tracking_number']} is ready for you")["package_id"] != row["id"]
+
+    # The sender's next messages join it, and the one that tells the number gives it to the parcel.
+    assert sms("MahirLi", "מהיר לי: החבילה בדרך אליך, השליח יגיע היום")["package_id"] == row["id"]
+    out = sms("MahirLi", "מהיר לי: חבילה מספר 70044556 נמסרה לשליח ותגיע עד הערב")
+    assert (out["result"], out["package_id"]) == ("step", row["id"])
+    row = db.one("SELECT * FROM packages WHERE id = ?", (row["id"],))
+    assert (row["tracking_number"], row["handle_only"]) == ("70044556", 0)
+    assert len(tracker.get_package(row["id"])["events"]) == 3
+
+    before = db.one("SELECT COUNT(*) n FROM packages")["n"]
+    for sender, text, source, app in (
+            ("Dana", "החבילה שלך הגיעה אליי, בוא לקחת", "notification", "com.whatsapp"),     # a person, in a chat
+            ("0501112222", "החבילה שלך תגיע מחר בין 8 ל-12", "sms", None),                   # a person's number
+            ("Wolt", "המשלוח שלך יצא לדרך, השליח יגיע בעוד 12 דקות", "sms", None),           # a meal: no parcel is named
+            ("דני", "החבילה אצלי", "sms", None)):
+        assert sms(sender, text, source, app)["result"] == "ignored", text
+    assert db.one("SELECT COUNT(*) n FROM packages")["n"] == before
+
+
+def test_tracking_sites_are_not_asked_about_a_couriers_own_number(monkeypatch):
+    from server.providers import TrackingProvider
+    asked: list[str] = []
+
+    class Site(TrackingProvider):
+        name, needs_register = "made-up site", True
+
+        def register(self, numbers):
+            asked.extend(numbers)
+            return {n: None for n in numbers}
+
+        def fetch(self, numbers):
+            return {}
+
+    monkeypatch.setattr(tracker, "get_providers", lambda: [Site()])
+    local = db.one("SELECT * FROM packages WHERE tracking_number = '700123456'")
+    known = db.one("SELECT * FROM packages WHERE tracking_number = '794600001234'")
+    out = tracker.refresh([local["id"], known["id"]])
+    assert out["ok"] and asked == ["794600001234"]
+    assert db.one("SELECT last_error, registered FROM packages WHERE id = ?", (local["id"],)) == {"last_error": None, "registered": 0}
+
+
 def test_inbox_endpoint_and_the_recent_list():
     c = owner()
     key = c.post("/api/helper/key", json={}).json()["key"]

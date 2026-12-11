@@ -48,7 +48,7 @@ RULES: list[tuple[str, re.Pattern]] = [
     (S.IN_TRANSIT, re.compile(
         r"\b(?:arrived in (?:your country|israel)|has arrived in|in transit|on (?:its|the) way|has shipped|was shipped|"
         r"has been shipped|shipped|dispatched)\b|"
-        r"הגיע(?:ה)? (?:לישראל|לארץ)|נשלח(?:ה)?|בדרך אליך|יצא(?:ה)? מהמחסן|במשלוח", re.I)),
+        r"הגיע(?:ה)? (?:לישראל|לארץ)|נשלח(?:ה)?|בדרך אליך|בדרכ[וה] אליך|יצא(?:ה)? מהמחסן|במשלוח|נקלט(?:ה)? (?:אצלנו|במרכז|במחסן)", re.I)),
     (S.PENDING, re.compile(
         r"\b(?:order (?:confirmed|confirmation|received|placed)|thanks for your order|thank you for your order)\b|"
         r"אישור (?:ה)?הזמנ|ההזמנה (?:שלך )?התקבלה|תודה על ההזמנה", re.I)),

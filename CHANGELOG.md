@@ -3,6 +3,15 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.14.0 — Parcels that start from a text message, and deliveries inside your country
+- A text message that names a parcel and gives the courier's own number now adds the package: "משלוח מספר 123456789", "חבילתך מס' 87654321", "DHL: משלוח 1234567890", "parcel no. 4455667788". Until now a message added a package only for a number in a shape tracking sites know, or right after the words "tracking number"
+- A message without a number joins the package its sender has been telling about, when that sender has one open package: "the courier is on his way" becomes a step of that parcel's journey
+- A company's SMS that tells of a parcel and gives no number adds a package with no number yet, named after the sender. It gets its number when the sender tells it
+- Such a package is followed by its messages. Tracking sites are not asked about a courier's own short number, so no quota is used on it and nobody else's parcel is shown under it. Its page says so
+- A number is matched as a whole: a short number inside a phone number or inside another parcel's number no longer makes a message a step of the wrong package
+- A package that a message added is marked "Message" on its card and in its details
+- Meals on their way, advertisements, sign-in codes and a person's own chat still add nothing. See docs/HELPER.md, "Deliveries inside your country", for what is taken and what still slips through
+
 ## 0.13.0 — A journey you can read at a glance
 - A package's journey is now told in chapters, one for each stage of the line at the top: Ordered, Shipped, On the way, Customs, Nearby, Delivered. A stage is named once, and what happened in it is listed under it with its time. "Now" marks the chapter the parcel is in
 - A step shows the words that told it, without a second title above it that says the same, without the order's long number, and without its source on every line: who told the journey is named once. When the words are in another language, the step's name in your language still stands above them

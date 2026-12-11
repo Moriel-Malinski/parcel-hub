@@ -4,14 +4,18 @@ The ParcelHub Helper app (Android) forwards text messages that look like deliver
 notices: "your parcel arrived in Israel", "the courier is on the way". A message is
 linked to a package when it mentions the package's tracking number or order number.
 A message with a tracking number ParcelHub doesn't know yet adds that package, unless
-it asks for money or looks like a scam (payments.py). Anything else is ignored.
+it asks for money or looks like a scam (payments.py). So does a message about a parcel
+that gives the courier's own number ("משלוח מספר 123456789"): couriers that deliver
+inside a country often tell of a parcel by text message only. A message with no number
+joins the one open package its sender has been telling about. Anything else is ignored.
 """
 import hashlib
 import re
 from datetime import datetime, timedelta, timezone
 
 from . import db, email_tracking, payments, settings, tracker
-from .detect import find_tracking_numbers
+from . import statuses as S
+from .detect import COURIER, TRACKING, find_numbers, find_tracking_numbers, mentions
 
 MAX_TEXT = 2000
 KEEP_RECENT = 30
@@ -24,7 +28,22 @@ SEEN_KEY = "inbox_seen"      # fingerprints of the last few minutes, to drop dou
 DELIVERY_RE = re.compile(
     r"\b(?:parcel|package|shipment|delivery|delivered|courier|tracking|pick ?up)\b|חביל|משלוח|שליח|מסירה|איסוף|דואר", re.I)
 
-APP_NAMES = {"com.whatsapp": "WhatsApp", "com.whatsapp.w4b": "WhatsApp"}
+# A courier's own number adds a package only when the message names a parcel. "Your order is on its way,
+# the courier arrives in 12 minutes" is a meal, and "free shipping" is an advertisement.
+PARCEL_RE = re.compile(r"\b(?:parcel|package|shipment|consignment)\b|חביל|משלוח(?!\s*חינם)|דבר(?:\s+ה)?דואר", re.I)
+# Never a package, and never a step: a code for signing in, and an advertisement.
+LOGIN_CODE_RE = re.compile(r"קוד (?:ה)?אימות|קוד חד|סיסמה חד|\b(?:verification code|one[- ]time|OTP|passcode)\b", re.I)
+AD_RE = re.compile(r"קופון|מבצע|הנחה|משלוח\s*חינם|\b(?:coupon|sale|free shipping|% ?off)\b", re.I)
+SAME_SENDER_DAYS = 2        # a message may still come this long after its package was delivered
+NUMBER_COMES_DAYS = 14      # a parcel told of without a number may get its number this long after
+# A parcel with no number at all is started only by a company's own SMS that says "parcel" plainly. A company
+# sends under a name in Latin letters; a person's message, a chat and a meal's "delivery" start nothing.
+COMPANY_SENDER_RE = re.compile(r"^(?=(?:.*[A-Za-z]){3})[A-Za-z0-9 .&_\-]{3,11}$")
+NAMES_A_PARCEL_RE = re.compile(r"\b(?:parcel|package)\b|חביל|דבר(?:\s+ה)?דואר", re.I)
+
+APP_NAMES = {"com.whatsapp": "WhatsApp", "com.whatsapp.w4b": "WhatsApp", "org.telegram.messenger": "Telegram",
+             "org.thunderdog.challegram": "Telegram", "com.facebook.orca": "Messenger", "com.viber.voip": "Viber",
+             "org.thoughtcrime.securesms": "Signal"}
 
 
 def _label(source: str, app: str | None, sender: str | None) -> str:
@@ -42,6 +61,33 @@ def _store(sender: str | None) -> str | None:
     """A sender written in letters ("CHEETAH") is a name worth keeping; a phone number is not."""
     sender = " ".join((sender or "").split())[:40]
     return sender if re.search(r"[^\W\d_]{3}", sender) else None
+
+
+def _squeeze(name: str | None) -> str:
+    return re.sub(r"[\W_]+", "", name or "").lower()
+
+
+def _same_sender(sender: str | None, label: str) -> list[dict]:
+    """The open packages this sender has been telling about.
+
+    Couriers give the number in their first message and often not in the next ("the courier is on his
+    way"). Such a message belongs to the package this sender told about before, or to the package that
+    carries the sender's name as its shop or its carrier ("GAASH" and "Temu / Gaash"). When there are two
+    such packages nobody can tell which one is meant, and the message is left alone.
+    """
+    if not (sender or "").strip():
+        return []                       # nobody to recognise
+    since = (datetime.now(timezone.utc) - timedelta(days=SAME_SENDER_DAYS)).isoformat()
+    open_ = db.query("SELECT id, tracking_number, order_ref, title, store, carrier, dest_country, handle_only, created_at FROM packages "
+                     "WHERE archived = 0 AND (status != ? OR COALESCE(delivered_at, '') >= ?)", (S.DELIVERED, since))
+    told = {e["package_id"] for e in db.query("SELECT DISTINCT package_id FROM events WHERE carrier = ?", (label,))}
+    name = _squeeze(_store(sender))
+    mine = []
+    for p in open_:
+        names = {_squeeze(part) for field in (p["store"], p["carrier"]) for part in re.split(r"[/(),·]", field or "")}
+        if p["id"] in told or (len(name) >= 3 and name in names):
+            mine.append(p)
+    return mine
 
 
 def _is_double(text: str, now: datetime) -> bool:
@@ -76,7 +122,9 @@ def _add_event(pid: int, when: str, text: str, status: str | None, label: str) -
 
 def _remember(source: str, sender: str | None, text: str, when: str, result: str,
               package: dict | None) -> dict:
-    title = (package.get("title") or package["tracking_number"]) if package else None
+    # What the package is called in the list of messages and in the helper. A parcel with no number yet goes by its sender.
+    title = (package.get("title") or (package.get("store") if package.get("handle_only") else None)
+             or package["tracking_number"]) if package else None
     if result != "double":
         recent = db.kv_get(RECENT_KEY, [])
         entry = {"when": when, "source": source, "sender": " ".join((sender or "").split())[:40],
@@ -145,8 +193,8 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
     status = email_tracking.classify("", text)
     refs = email_tracking.find_order_refs(text)
     upper = text.upper()
-    matched = [p for p in db.query("SELECT id, tracking_number, order_ref, title, dest_country FROM packages")
-               if p["tracking_number"] in upper or (p["order_ref"] and p["order_ref"] in refs)]
+    matched = [p for p in db.query("SELECT id, tracking_number, order_ref, title, dest_country, handle_only FROM packages")
+               if (not p["handle_only"] and mentions(upper, p["tracking_number"])) or (p["order_ref"] and p["order_ref"] in refs)]
 
     # Scams and money first (payments.py). A message whose link imitates an official site is a scam
     # whatever it says, and a message that asks for money and names a number we do not know is the
@@ -158,14 +206,34 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
     created = False
     if not matched and scam:
         return _remember(source, sender, text, when, "scam_unknown", None)
-    if not matched and (not asks or payments.only_official(text)):
-        numbers = find_tracking_numbers(text)
-        if numbers and (status or asks or DELIVERY_RE.search(text)):
+    junk = bool(LOGIN_CODE_RE.search(text))
+    if not matched and not junk and (not asks or payments.only_official(text)):
+        found = find_numbers(text)
+        about_delivery = bool(status or asks or DELIVERY_RE.search(text))
+        number = next((n for n, how in found if how == TRACKING), None) if about_delivery else None
+        if not number and PARCEL_RE.search(text):   # the courier's own number, in a message that names a parcel
+            number = next((n for n, how in found if how == COURIER), None)
+        theirs = _same_sender(sender, label)        # the open packages this sender has been telling about
+        if number:
             try:
-                pkg, created = tracker.add_package(numbers[0], store=_store(sender), source="sms")
+                # The number of the parcel this sender told of before without one: that parcel gets it.
+                lately = (datetime.now(timezone.utc) - timedelta(days=NUMBER_COMES_DAYS)).isoformat()
+                unnumbered = [p for p in theirs if p["handle_only"] and p["created_at"] >= lately]
+                pkg = tracker.give_number(unnumbered[0]["id"], number) if len(unnumbered) == 1 else None
+                if pkg is None:
+                    pkg, created = tracker.add_package(number, store=_store(sender), source="sms")
                 matched = [pkg]
             except ValueError:
                 pass
+        elif about_delivery and not asks and not AD_RE.search(text):
+            if len(theirs) == 1:                     # no number in it: the sender's next message about its one package
+                matched = theirs
+            elif (not theirs and source == "sms" and status != S.DELIVERED
+                  and COMPANY_SENDER_RE.match((sender or "").strip()) and NAMES_A_PARCEL_RE.search(text)):
+                # A company tells of a parcel and gives no number. (One that was handed over already is not started.)
+                matched, created = [tracker.add_unnumbered(_store(sender), when)], True
+    if created and not status and not scam and not asks:
+        status = S.IN_TRANSIT  # a courier that tells of a parcel has it, whatever words it chose
     if not matched and asks:  # kept aside: if that package is added later, the request joins it
         tracker.keep_request(when, text, label, status)
         return _remember(source, sender, text, when, "pay_unknown", None)

@@ -100,6 +100,10 @@ def _migrate(c: sqlite3.Connection) -> None:
     cols = {r[1] for r in c.execute("PRAGMA table_info(packages)")}
     if "order_ref" not in cols:
         c.execute("ALTER TABLE packages ADD COLUMN order_ref TEXT")
+    if "handle_only" not in cols:
+        # 1: a courier told of this parcel by message and gave no number yet. What stands in
+        # tracking_number is a name ParcelHub made up, never shown and never looked up.
+        c.execute("ALTER TABLE packages ADD COLUMN handle_only INTEGER NOT NULL DEFAULT 0")
     c.commit()
 
 

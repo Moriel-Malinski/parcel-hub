@@ -65,15 +65,33 @@ The helper uses the same address your phone used to open ParcelHub. If you want 
 |---|---|
 | mentions the tracking number or order number of one of your packages | adds it as a step in that package's journey, marked 💬 |
 | is about a delivery and has a tracking number ParcelHub doesn't know | adds that package |
+| names a parcel and gives the courier's own number, in the courier's words: "משלוח מספר 123456789", "חבילתך מס' 87654321", "parcel no. 4455667788" | adds that package. Its journey is told by the messages: see [Deliveries inside your country](#deliveries-inside-your-country) |
+| has no number, and comes from a sender that has been telling about one open package | adds it as a step in that package's journey |
+| has no number, is an SMS a company sent under its name, and says "parcel" plainly: "החבילה שלך נאספה ותגיע בימים הקרובים" | adds a package with no number yet, named after the sender. When that sender tells the number, the package gets it |
 | asks for money (tax, customs, a fee) for a parcel that is not in ParcelHub | no package is added; it is listed under *Latest messages* with an "Add package" button, in case the parcel is yours |
 | carries a link that imitates an official site, such as the post office's | nothing, or a red "suspected scam" note if it names one of your packages |
-| anything else, for example "the courier is on the way" with no number | nothing; it is listed under *Latest messages* as "Not linked to a package" |
+| anything else: "the courier is on the way" from a number ParcelHub has not heard from, a meal on its way, an advertisement, a sign-in code | nothing; it is listed under *Latest messages* as "Not linked to a package" |
 
 A request to pay on one of your packages is shown there with a button to the official site. ParcelHub never opens the link from the message: see [Tax and fees to pay](PAYMENTS.md).
 
 While ParcelHub cannot be reached (you are away without Tailscale, or the computer is asleep), messages wait on the phone and are sent later.
 
 *Settings → Messages from the phone* shows the latest messages that arrived and what was done with each.
+
+## Deliveries inside your country
+
+A courier that delivers inside one country often tells of a parcel by text message only, and numbers it for itself: a plain run of digits that tracking sites do not know. ParcelHub follows such a parcel by its messages:
+
+- The first message that names the parcel's number adds the package. The sender's name becomes the package's name.
+- Later messages with that number become steps of its journey. So do messages without a number from the same sender, as long as that sender is telling about one open package only. With two open packages of one courier, nobody can tell which of them "the courier is on his way" is about, and the message is left under *Latest messages*.
+- A number is matched as a whole. `87654321` inside a phone number, or inside another parcel's longer number, is not this parcel.
+- Tracking sites are not asked about a courier's own short number (fewer than 12 digits). They mostly do not know it, and a site that guesses a carrier from nine digits can answer with a stranger's parcel. The package's page says that its journey is told by messages.
+- An order's number ("הזמנה מספר 12345") is not a parcel's number and adds nothing by itself.
+
+What still slips through:
+
+- The helper decides on the phone which messages leave it. A message with an opt-out line ("להסרה") and no tracking number in a shape the helper knows stays on the phone, even when it names a courier's number.
+- The same parcel can appear twice: once under the number from the shop's email, and once under the number the local courier gives it in a text message. ParcelHub does not join them, because a wrong guess would hide a parcel. Delete the one you do not need.
 
 ## How long messages are kept
 
