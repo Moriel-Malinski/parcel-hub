@@ -149,18 +149,55 @@
       $app.querySelectorAll(".card-wrap, .panel").forEach((el) => { el.classList.add("reveal"); revealObs.observe(el); });
     }
     if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
-      $app.querySelectorAll(".card").forEach((c) => {
+      // The tilt follows the mouse over the card's place (its wrapper, which stays put), not over the card. A
+      // tilted card's far edge moves away from under the mouse: a card that listened for itself lost the mouse
+      // there, straightened, and tilted again, at every small movement near its left or right edge.
+      $app.querySelectorAll(".card-wrap > .card").forEach((c) => {
+        const place = c.parentElement;
         if (c.dataset.tilt) return;
         c.dataset.tilt = "1";
-        c.addEventListener("pointermove", (e) => {
-          if (e.pointerType !== "mouse" || !motionOn() || c.parentElement.classList.contains("swiping")) return;
-          const r = c.getBoundingClientRect();
-          const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+        place.addEventListener("pointermove", (e) => {
+          if (e.pointerType !== "mouse" || !motionOn() || place.classList.contains("swiping")) return;
+          const r = place.getBoundingClientRect();
+          const half = (v) => Math.max(-0.5, Math.min(0.5, v - 0.5));
+          const x = half((e.clientX - r.left) / r.width), y = half((e.clientY - r.top) / r.height);
           c.style.transform = `perspective(900px) rotateX(${(-y * 5).toFixed(2)}deg) rotateY(${(x * 6).toFixed(2)}deg)`;
         });
-        c.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") c.style.transform = ""; });
+        place.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") c.style.transform = ""; });
       });
     }
+  }
+  // The station names under a package's line stand side by side. On a narrow screen, or with large letters, the
+  // long names of some languages need more room than the row has, and the last one was cut off at the edge. The
+  // row then gets smaller letters: as much smaller as it needs and no more. Below a size that can still be read
+  // the letters stop shrinking and long names may break instead (".steps.tight" in style.css).
+  // It follows the row's width only, and asks nothing of the row's own state, so it cannot go back and forth.
+  const SMALLEST_STEP = 0.8;
+  let stepsObs = null;
+  function fitSteps() {
+    stepsObs?.disconnect();
+    const row = $app.querySelector(".steps");
+    if (!row) return;
+    let width = -1;
+    const fit = () => {
+      if (row.clientWidth === width) return;
+      width = row.clientWidth;
+      row.classList.remove("tight");
+      row.style.removeProperty("--fit");
+      // The room the names take is the columns and the gaps between them. (Not the row's scroll width: the dot of
+      // the station a parcel is at sticks out past the end of the row when that station is the last one, and a
+      // delivered parcel would count as one whose names do not fit.)
+      const style = getComputedStyle(row);
+      const room = parseFloat(style.width), gaps = (parseFloat(style.columnGap) || 0) * (row.children.length - 1);
+      const need = () => gaps + getComputedStyle(row).gridTemplateColumns.split(" ").reduce((sum, column) => sum + (parseFloat(column) || 0), 0);
+      const full = need();
+      if (!(full > room + 0.5)) return;
+      const scale = Math.floor(((room - gaps) / (full - gaps)) * 100) / 100;
+      row.style.setProperty("--fit", Math.max(scale, SMALLEST_STEP));
+      if (scale < SMALLEST_STEP || need() > room + 0.5) row.classList.add("tight");
+    };
+    fit();
+    if ("ResizeObserver" in window) { stepsObs = new ResizeObserver(fit); stepsObs.observe(row); }
   }
   window.addEventListener("scroll", () => {
     const top = $app.querySelector(".top");
@@ -228,6 +265,7 @@
   function toast(msg, action) {
     const el = document.getElementById("toast");
     el.textContent = msg;
+    el.dir = "auto";   // the server's own words are English: their full stop belongs at their end
     el.classList.toggle("has-action", !!action);
     if (action) {
       const b = document.createElement("button");
@@ -241,17 +279,22 @@
     toastTimer = setTimeout(() => el.classList.remove("show"), action ? 5000 : 2600);
   }
 
+  // How long ago, or in how long, in the browser's own words for the language. Two repairs: the Hebrew wording
+  // says the count again in brackets ("לפני שעתיים (2)"), which is taken out; and a time is rounded once, so that
+  // the last half minute before the hour reads "1 hour ago" and not "60 minutes ago".
   function rel(iso) {
     if (!iso) return T("never");
     const d = new Date(iso);
     if (isNaN(d)) return iso;
     const diff = (d - Date.now()) / 1000;
     const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
-    const abs = Math.abs(diff);
-    if (abs < 60) return rtf.format(Math.round(diff), "second");
-    if (abs < 3600) return rtf.format(Math.round(diff / 60), "minute");
-    if (abs < 86400) return rtf.format(Math.round(diff / 3600), "hour");
-    if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), "day");
+    const say = (n, unit) => rtf.format(n, unit).replace(/\s*\(\d+\)/, "");
+    const abs = Math.abs(diff), sign = diff < 0 ? -1 : 1;
+    const minutes = Math.round(abs / 60), hours = Math.round(abs / 3600), days = Math.round(abs / 86400);
+    if (abs < 59.5) return say(Math.round(diff), "second");
+    if (minutes < 60) return say(sign * minutes, "minute");
+    if (hours < 24) return say(sign * hours, "hour");
+    if (days < 30) return say(sign * days, "day");
     return d.toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
   }
   function fmtDateTime(iso) {
@@ -354,6 +397,10 @@
   // A parcel that was told of without its number is kept under a made-up handle, which is never shown.
   // An order that has no parcel number yet goes by its order number.
   const numberOf = (p) => (!p.handle_only ? p.tracking_number : p.order_ref ? T("order_no", { n: p.order_ref }) : T("no_number"));
+  // The number as it is shown. A parcel number is written left to right in every language, but its line stands
+  // where the other lines of the card or page stand: so the number is marked, not its line (a line that is itself
+  // left to right lands on the left of a Hebrew or Arabic screen, away from the title).
+  const numberHtml = (p) => (p.handle_only ? esc(numberOf(p)) : `<span class="mono">${esc(numberOf(p))}</span>`);
   // The shop confirmed the order and nothing has been said since: "Ordered", not "Checking…" (nobody is being asked).
   const justOrdered = (p) => !!(p && p.handle_only && p.status === "pending");
   const stageOf = (p) => p.stage ?? (p.status === "in_transit" && p.past_customs ? 3 : STEP_OF[p.status] ?? 0);
@@ -606,7 +653,7 @@
           </div>
           ${statusPill(p.status, p, true)}
         </div>
-        <div class="card-num${p.handle_only ? " muted" : " mono"}">${esc(numberOf(p))}</div>
+        <div class="card-num${p.handle_only ? " muted" : ""}">${numberHtml(p)}</div>
         ${last ? `<div class="card-event"><span class="grow own-dir">${esc(last)}${p.last_location ? ` <span class="muted">· ${esc(p.last_location)}</span>` : ""}</span><span class="when">${esc(rel(p.last_event_time))}</span></div>` : ""}
         <div class="card-foot">
           ${p.payment && p.payment.state === "due" ? (p.payment.verdict === "scam"
@@ -667,25 +714,45 @@
       b.querySelector("button").onclick = () => { seen(); b.remove(); };
       document.querySelector(".wrap .sub")?.after(b);
     }
-    if (!archived) api("/api/update").then((u) => {
-      if (!u.available || localStorage.getItem("ph_update_hidden") === u.latest) return;
+    // An update that is waiting, and a tracking quota that is running out. The server is asked each time the list
+    // is drawn, and its answer comes a moment after the list: a banner added then pushes the whole list down
+    // under the reader's finger. So what the server said the last time is shown at once, with the list, and a
+    // new answer changes the banner only if it says something else.
+    const showUpdate = (u) => {
+      document.getElementById("updateBanner")?.remove();
+      if (!u || !u.available || localStorage.getItem("ph_update_hidden") === u.latest) return;
       const b = document.createElement("div");
+      b.id = "updateBanner";
       b.className = "banner install";
       b.innerHTML = `<span class="grow">🔄 ${esc(T("update_available", { v: u.latest }))}</span>
         <a class="btn primary small" href="#/settings">${esc(T("update_now"))}</a>
         <button class="btn small" aria-label="${esc(T("not_now"))}">✕</button>`;
       b.querySelector("button").onclick = () => { localStorage.setItem("ph_update_hidden", u.latest); b.remove(); };
       document.querySelector(".wrap .sub")?.after(b);
-    }).catch(() => {});
+    };
+    const showQuota = (left) => {
+      document.getElementById("quotaBanner")?.remove();
+      if (left == null || left > 10) return;
+      const b = document.createElement("div");
+      b.id = "quotaBanner";
+      b.className = "banner warn";
+      b.textContent = T("quota_low", { n: left });
+      document.querySelector(".wrap .sub")?.after(b);
+    };
+    if (!archived) {
+      showUpdate(state.update);
+      api("/api/update").then((u) => {
+        const was = state.update;
+        state.update = u;
+        if (!was || was.available !== u.available || was.latest !== u.latest) showUpdate(u);
+      }).catch(() => {});
+    }
     if (!archived && state.provider === "17track") {
+      showQuota(state.quotaLeft);
       api("/api/provider").then((r) => {
-        const q = r.quota;
-        if (q && q.remaining != null && q.remaining <= 10) {
-          const b = document.createElement("div");
-          b.className = "banner warn";
-          b.textContent = T("quota_low", { n: q.remaining });
-          document.querySelector(".wrap .sub")?.after(b);
-        }
+        const left = r.quota && r.quota.remaining != null ? r.quota.remaining : null, was = state.quotaLeft;
+        state.quotaLeft = left;
+        if (was !== left) showQuota(left);
       }).catch(() => {});
     }
     const mb = document.getElementById("menuBtn");
@@ -1049,7 +1116,7 @@
           <span class="grab" aria-hidden="true"></span>
           ${statusPill(p.status, p)}
           <h1>${esc(displayName(p))}</h1>
-          <div class="muted${p.handle_only ? "" : " mono"}">${esc(numberOf(p))}</div>
+          <div class="muted">${numberHtml(p)}</div>
           ${eta ? `<div class="eta">${esc(T("eta"))}: <b>${esc(eta)}</b></div>` : ""}
           ${p.status === "delivered" && p.delivered_at ? `<div class="eta">${esc(T("st_delivered"))}: <b>${esc(fmtDateTime(p.delivered_at))}</b></div>` : ""}
           <div class="steps${line.length === 5 ? " five" : ""}">${line.map((i) => `
@@ -1096,6 +1163,7 @@
       </div>`;
     wireBack();
     wirePullToClose($app.querySelector(".wrap"));
+    fitSteps();
 
     // Going to an official site to pay or to check: the number goes along in the clipboard, to be pasted there.
     $app.querySelectorAll("[data-official]").forEach((a) => a.addEventListener("click", () => {
@@ -1518,7 +1586,7 @@
           <b>${esc(c.name)}</b>
           <span class="tag">${c.custom ? esc(T("custom_carrier")) : ""}${c.needs_key ? (c.key_set ? "🔑 " + esc(T("key_saved")) : esc(T("key_needed"))) : esc(T("no_key"))}</span>
         </div>
-        ${c.notes ? `<div class="muted">${esc(c.notes)}</div>` : ""}
+        ${c.notes ? `<div class="muted own-dir">${esc(c.notes)}</div>` : ""}
         ${c.needs_key ? `<div class="row" style="margin-top:6px">
           <input class="grow mono" type="password" autocomplete="off" data-ckey="${esc(c.id)}" placeholder="${esc(c.key_set ? T("key_saved") : T("key_empty"))}">
           <button class="btn small" data-csave="${esc(c.id)}">${esc(T("save"))}</button>
