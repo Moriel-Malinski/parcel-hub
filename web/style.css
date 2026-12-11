@@ -322,6 +322,8 @@ html.on-package { overscroll-behavior-y: contain; }  /* the browser's own pull-t
 .info dt { color: var(--muted); font-size: .82rem; }
 .info dd { margin: 0; overflow-wrap: anywhere; }
 
+.told-note { margin: 12px 0 0; line-height: 1.45; }
+
 /* The journey in chapters: one for every stage the parcel went through, newest first. A chapter is named
    once, with the word of the progress line, and its steps are listed under it with their times. */
 .j-head { display: flex; align-items: baseline; gap: 10px; }

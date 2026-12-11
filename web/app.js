@@ -288,7 +288,7 @@
   const displayName = (p) => {
     if (p.title && !namedByEmail(p)) return p.title;
     if (p.store && (p.title || p.source === "gmail")) return T("order_from", { s: p.store });
-    return p.store || tidy(p.title || p.email_subject, p.tracking_number) || p.tracking_number;
+    return p.store || tidy(p.title || p.email_subject, p.tracking_number) || numberOf(p);
   };
 
   // The name of a step in the reader's language, from its kind (server/phases.py). "" when a kind has no name.
@@ -345,6 +345,8 @@
     ready_for_pickup: 4, exception: 2, expired: 2, delivered: 5 };
   // How far along the six stages a package is. The server says it (server/phases.py): a parcel that has left
   // the customs of the country it is going to is "on the way" again by its status, and near by its stage.
+  // A parcel a courier told of without a number is kept under a made-up handle, which is never shown.
+  const numberOf = (p) => (p.handle_only ? T("no_number") : p.tracking_number);
   const stageOf = (p) => p.stage ?? (p.status === "in_transit" && p.past_customs ? 3 : STEP_OF[p.status] ?? 0);
   const STEPS = ["step_ordered", "step_shipped", "step_transit", "step_customs", "step_near", "step_done"];
   const pastCustoms = (p) => p.status === "in_transit" && p.past_customs && stageOf(p) === 4;
@@ -590,7 +592,7 @@
           </div>
           ${statusPill(p.status, p, true)}
         </div>
-        <div class="card-num mono">${esc(p.tracking_number)}</div>
+        <div class="card-num${p.handle_only ? " muted" : " mono"}">${esc(numberOf(p))}</div>
         ${last ? `<div class="card-event"><span class="grow own-dir">${esc(last)}${p.last_location ? ` <span class="muted">· ${esc(p.last_location)}</span>` : ""}</span><span class="when">${esc(rel(p.last_event_time))}</span></div>` : ""}
         <div class="card-foot">
           ${p.payment && p.payment.state === "due" ? (p.payment.verdict === "scam"
@@ -600,6 +602,7 @@
           ${eta ? `<span class="tag">${esc(T("expected"))}: ${esc(eta)}</span>` : ""}
           ${stuckDays !== null && stuckDays >= 7 ? `<span class="tag warn">${esc(T("stuck", { d: stuckDays }))}</span>` : ""}
           ${p.source === "gmail" ? `<span class="tag">Gmail</span>` : ""}
+          ${p.source === "sms" ? `<span class="tag">${esc(T("src_sms"))}</span>` : ""}
           ${p.last_error ? `<span class="tag warn">${esc(T("error"))}</span>` : ""}
           <span class="spacer"></span>
           <button class="peek-btn" data-peek="${p.id}" aria-label="${esc(T("timeline"))}" aria-expanded="false">${CHEVRON}</button>
@@ -1030,7 +1033,7 @@
           <span class="grab" aria-hidden="true"></span>
           ${statusPill(p.status, p)}
           <h1>${esc(displayName(p))}</h1>
-          <div class="muted mono">${esc(p.tracking_number)}</div>
+          <div class="muted${p.handle_only ? "" : " mono"}">${esc(numberOf(p))}</div>
           ${eta ? `<div class="eta">${esc(T("eta"))}: <b>${esc(eta)}</b></div>` : ""}
           ${p.status === "delivered" && p.delivered_at ? `<div class="eta">${esc(T("st_delivered"))}: <b>${esc(fmtDateTime(p.delivered_at))}</b></div>` : ""}
           <div class="steps">${STEPS.map((s, i) => `
@@ -1046,14 +1049,16 @@
 
         <section class="panel">
           <dl class="info">
-            <dt>${esc(T("tracking_number"))}</dt><dd><span class="mono">${esc(p.tracking_number)}</span> <button class="btn small" id="copyBtn">${esc(T("copy"))}</button></dd>
+            <dt>${esc(T("tracking_number"))}</dt><dd>${p.handle_only ? `<span class="muted">${esc(T("no_number"))}</span>`
+              : `<span class="mono">${esc(p.tracking_number)}</span> <button class="btn small" id="copyBtn">${esc(T("copy"))}</button>`}</dd>
             ${p.carrier ? `<dt>${esc(T("carrier"))}</dt><dd>${esc(p.carrier)}</dd>` : ""}
             ${p.store ? `<dt>${esc(T("store"))}</dt><dd>${esc(p.store)}</dd>` : ""}
             ${route_ ? `<dt>${esc(T("route"))}</dt><dd>${esc(route_)}</dd>` : ""}
             ${since !== null ? `<dt>${esc(T("days_since"))}</dt><dd>${since}</dd>` : ""}
             <dt>${esc(T("source"))}</dt><dd>${esc(T("src_" + p.source))}${p.email_subject ? ` <span class="muted small">· ${esc(p.email_subject)}</span>` : ""}</dd>
-            <dt>${esc(T("last_checked"))}</dt><dd>${esc(rel(p.last_checked))}${p.provider ? ` <span class="muted small">· ${esc(p.provider)}</span>` : ""}</dd>
+            ${p.told_by_messages ? "" : `<dt>${esc(T("last_checked"))}</dt><dd>${esc(rel(p.last_checked))}${p.provider ? ` <span class="muted small">· ${esc(p.provider)}</span>` : ""}</dd>`}
           </dl>
+          ${p.told_by_messages ? `<p class="muted small told-note">${esc(T("told_by_messages"))}</p>` : ""}
         </section>
 
         <section class="panel">
@@ -1067,7 +1072,7 @@
             <button class="btn" id="rBtn">${ICON.refresh.replace("<svg", '<svg width="18" height="18"')} ${esc(T("refresh"))}</button>
             <button class="btn" id="editBtn">${esc(T("rename"))}</button>
             <button class="btn" id="archBtn">${esc(p.archived ? T("unarchive") : T("archive"))}</button>
-            <a class="btn" href="https://t.17track.net/en#nums=${encodeURIComponent(p.tracking_number)}" target="_blank" rel="noopener noreferrer">${esc(T("open_17track"))}</a>
+            ${p.told_by_messages ? "" : `<a class="btn" href="https://t.17track.net/en#nums=${encodeURIComponent(p.tracking_number)}" target="_blank" rel="noopener noreferrer">${esc(T("open_17track"))}</a>`}
             <button class="btn danger" id="delBtn">${esc(T("delete"))}</button>
           </div>
         </section>
@@ -1077,7 +1082,7 @@
 
     // Going to an official site to pay or to check: the number goes along in the clipboard, to be pasted there.
     $app.querySelectorAll("[data-official]").forEach((a) => a.addEventListener("click", () => {
-      navigator.clipboard?.writeText(p.tracking_number).then(() => toast(T("pay_copied")), () => {});
+      if (!p.handle_only) navigator.clipboard?.writeText(p.tracking_number).then(() => toast(T("pay_copied")), () => {});
     }));
     $app.querySelectorAll("[data-paid]").forEach((b) => (b.onclick = async () => {
       try { await api(`/api/packages/${id}/paid`, { method: "POST", body: { paid: b.dataset.paid === "1" } }); } catch (e) { toast(e.message); return; }
@@ -1088,7 +1093,8 @@
       transition(() => renderDetail(id));
     }));
 
-    document.getElementById("copyBtn").onclick = async () => {
+    const copyBtn = document.getElementById("copyBtn");       // not there for a parcel that has no number yet
+    if (copyBtn) copyBtn.onclick = async () => {
       try { await navigator.clipboard.writeText(p.tracking_number); toast(T("copied")); }
       catch { toast(p.tracking_number); }
     };

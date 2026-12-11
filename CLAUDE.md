@@ -68,3 +68,14 @@ Create `server/providers/<name>.py` with a `TrackingProvider` subclass (`fetch()
 - Its key (`phh_…`, made in Settings → Messages from the phone) opens `/api/inbox*` and nothing else. Keep it that way.
 - Only messages that look like delivery notices may leave the phone (`DeliveryFilter.kt`), and the app talks to one address only: the ParcelHub it was connected to. Never add another address.
 - Never commit a signing key (`*.keystore`, `*.jks`).
+
+## Packages that start from a message
+
+`server/inbox.py` decides what a message from the phone becomes; docs/HELPER.md has the table. Keep these:
+
+- A number is taken from a message in two ways (`detect.find_numbers`): a tracking number (a known shape, or after words such as "tracking number"), and a courier's own number, only right after a word for a parcel. An email is never read the second way.
+- A package is matched by its number as a whole (`detect.mentions`), never as a piece of a longer run of letters and digits.
+- A message with no number joins a package only when its sender has exactly one open package. Two candidates: leave it alone. Never join by a shop's name in the text: a wrong guess hides a parcel, and a second entry does not.
+- A package with no number is started only by an SMS from a company's own sender name that says "parcel" plainly. "Delivery" alone is also a meal.
+- Tracking providers are not asked about a package for which `tracker.told_by_messages()` is true.
+- An advertisement, a sign-in code and a request to pay never start a package (for requests see the section on scams).

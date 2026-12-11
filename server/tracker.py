@@ -1,12 +1,13 @@
 """Core logic: add packages, refresh them from the provider, background schedule."""
 import logging
+import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
 
 from . import db, payments, phases, settings
 from . import statuses as S
-from .detect import guess_carrier, normalize
+from .detect import guess_carrier, mentions, normalize
 from . import carriers, email_tracking
 from .providers import ProviderError, TrackResult, get_providers
 
@@ -34,6 +35,7 @@ def get_package(pid: int) -> dict | None:
         # Out of customs the status is "on the way" again. The progress line should not go back for that.
         pkg["past_customs"] = any(e["status"] == S.CUSTOMS or e["kind"] == phases.CUSTOMS_DONE for e in pkg["events"])
         # Which of the six stages each step belongs to (the app shows the journey in chapters), and how far the package is.
+        pkg["told_by_messages"] = told_by_messages(pkg)
         told = phases.stages(pkg["events"][::-1])[::-1]
         for e, stage in zip(pkg["events"], told):
             e["stage"] = stage
@@ -63,6 +65,7 @@ def list_packages(include_archived: bool = False) -> list[dict]:
     for p in items:
         _name_last_step(p, where[p["id"]])
         p["past_customs"] = p["id"] in been or p["last_kind"] == phases.CUSTOMS_DONE   # see get_package
+        p["told_by_messages"] = told_by_messages(p)
     # How far along the six stages. The status says it, except for a parcel that met customs and is "on the
     # way" again: its steps say whether it has left the destination's customs (near) or the origin's.
     asked = [p["id"] for p in items if p["past_customs"] and p["status"] not in phases._STAGE_OF_STATUS]
@@ -175,7 +178,7 @@ def keep_request(when: str, text: str, label: str, status: str | None) -> None:
 def _join_kept(pid: int, number: str) -> None:
     """A package was just added: the requests that were kept for its number become steps of its journey."""
     items = db.kv_get(WAITING_KEY, [])
-    mine = [i for i in items if number in i["text"].upper()]
+    mine = [i for i in items if mentions(i["text"].upper(), number)]
     if not mine:
         return
     with db.tx() as c:
@@ -239,6 +242,48 @@ def _apply(pkg: dict, res: TrackResult, provider_name: str) -> None:
     email_tracking.recompute(pkg["id"])
 
 
+def told_by_messages(pkg: dict) -> bool:
+    """A package a message from the phone added, under a courier's own number: a short run of digits.
+
+    Tracking sites are not asked about such a number. A courier inside one country numbers its parcels
+    for itself, the sites mostly do not know it, and a site that guesses a carrier from nine digits can
+    answer with a stranger's parcel. The package's journey is what the messages tell.
+    """
+    number = pkg["tracking_number"]
+    return bool(pkg.get("handle_only")) or (pkg["source"] == "sms" and number.isdigit() and len(number) < 12)
+
+
+def add_unnumbered(store: str, when: str) -> dict:
+    """A parcel a courier told of by message without giving its number.
+
+    It is kept under a handle made of the sender's name and the day, until a message tells its number
+    (give_number). The handle is not a tracking number: it is never shown and never looked up.
+    """
+    base = f"{re.sub(r'[^A-Z0-9]', '', store.upper())[:20] or 'PARCEL'}-{when[2:10].replace('-', '')}"
+    handle, n = base, 1
+    while db.one("SELECT 1 AS x FROM packages WHERE tracking_number = ?", (handle,)):
+        n += 1
+        handle = f"{base}-{n}"
+    now = db.now_iso()
+    with db.tx() as c:
+        cur = c.execute("INSERT INTO packages(tracking_number, store, source, status, handle_only, created_at, updated_at) "
+                        "VALUES(?,?,?,?,1,?,?)", (handle, store, "sms", S.PENDING, now, now))
+        pid = cur.lastrowid
+    return db.one("SELECT * FROM packages WHERE id = ?", (pid,))
+
+
+def give_number(pid: int, number: str) -> dict | None:
+    """The courier told the number of a parcel that had none. None when another package has that number already."""
+    n = normalize(number)
+    if not (6 <= len(n) <= 40) or db.one("SELECT 1 AS x FROM packages WHERE tracking_number = ?", (n,)):
+        return None
+    with db.tx() as c:
+        c.execute("UPDATE packages SET tracking_number = ?, handle_only = 0, carrier = COALESCE(carrier, ?), updated_at = ? "
+                  "WHERE id = ? AND handle_only = 1", (n, guess_carrier(n), db.now_iso(), pid))
+    _join_kept(pid, n)
+    return db.one("SELECT * FROM packages WHERE id = ?", (pid,))
+
+
 def refresh(ids: list[int] | None = None) -> dict:
     """Refresh packages. With no ids, refreshes every active (not delivered/archived) package."""
     if not _refresh_lock.acquire(timeout=60):
@@ -265,7 +310,7 @@ def refresh(ids: list[int] | None = None) -> dict:
                 done.add(num)
 
         # 2. Everything else through the aggregators, falling back to the next one on failure.
-        left = [p for p in pkgs if p["tracking_number"] not in done]
+        left = [p for p in pkgs if p["tracking_number"] not in done and not told_by_messages(p)]
         last_error = None
         used = None
         for provider in (get_providers() if left else []):
@@ -299,7 +344,7 @@ def refresh(ids: list[int] | None = None) -> dict:
         with db.tx() as c:
             for p in pkgs:
                 num = p["tracking_number"]
-                if num in done:
+                if num in done or told_by_messages(p):
                     continue
                 msg = errors.get(num) or last_error
                 if msg:

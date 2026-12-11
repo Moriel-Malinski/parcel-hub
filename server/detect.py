@@ -38,6 +38,8 @@ CONTEXT_WORDS = [
     r"מס['׳]?\s*מעקב",
     r"קוד\s*מעקב",
     r"מספר\s*משלוח",
+    r"air\s*waybill",
+    r"\bAWB\b",
     r"номер\s*отслеживания",
     r"трек[-\s]?номер",
 ]
@@ -80,11 +82,66 @@ def guess_carrier(number: str) -> str | None:
     return None
 
 
+def mentions(upper_text: str, number: str) -> bool:
+    """Is this number in the text as a whole, and not as a piece of a longer run of letters and digits?
+
+    A courier's own number is short ("87654321"), and such digits also sit inside phone numbers and inside
+    other parcels' numbers. `upper_text` is the text in capital letters.
+    """
+    at = upper_text.find(number)
+    while at >= 0:
+        before = upper_text[at - 1] if at else " "
+        end = at + len(number)
+        after = upper_text[end] if end < len(upper_text) else " "
+        if not (before.isascii() and before.isalnum()) and not (after.isascii() and after.isalnum()):
+            return True
+        at = upper_text.find(number, at + 1)
+    return False
+
+
 def normalize(number: str) -> str:
     return re.sub(r"[\s\-]", "", number or "").upper()
 
 
-def find_tracking_numbers(text: str) -> list[str]:
+# ---- A courier's own number, in a short message ----
+# Couriers that deliver inside a country give a parcel a number of their own, a plain run of digits, and
+# name it in their own words: "משלוח מספר 123456789", "חבילתך מס' 87654321", "DHL: משלוח 1234567890",
+# "parcel no. 4455667788". In a short message from the phone such a number is taken right after the
+# word. Not in an email: an email is long, and full of order, invoice and phone numbers.
+_PARCEL_HE = r"(?:ה)?(?:משלוח(?:ך|כם)?|חביל(?:ה|תך|תכם)|פריט|דבר(?:\s+ה)?דואר)(?:\s+של(?:ך|כם))?"
+COURIER_RE = re.compile(
+    r"(?:(?:מספר|מס['׳]?)\s*" + _PARCEL_HE
+    + r"|" + _PARCEL_HE + r"(?:\s*(?:מספר|מס['׳]?|שמספר[וה]))?"
+    + r"|\b(?:parcel|package|shipment|consignment|item)(?:\s*(?:number|no\.?|num\.?|id))?)"
+    + r"\s*[:#\-–]?\s*(?:הוא|הינו|is\s)?\s*#?([A-Za-z0-9][A-Za-z0-9\-]{6,33})(?![A-Za-z0-9])", re.IGNORECASE)
+# Phone numbers, the way they are written in the countries of the app's languages. A message has no room
+# for much else that looks like a parcel's number, so this list is narrower than BLOCKLIST.
+PHONE_RE = re.compile(r"^(?:\d{1,3}(?:-\d+)*|0\d{8,10}|972\d{8,9}|1[2-9]\d{9}|44\d{10}|49\d{10,11}|33\d{9}|34\d{9}|39\d{9,10}"
+                      r"|351\d{9}|55\d{10,11}|7\d{10}|380\d{9}|90\d{10}|91\d{10}|81\d{9,10}|82\d{9,10}|86\d{11}|20\d{2}\d{4})$")
+
+TRACKING, COURIER = "tracking", "courier"
+
+
+def find_numbers(text: str) -> list[tuple[str, str]]:
+    """The numbers a short message gives for a parcel, with how each was told.
+
+    TRACKING: a shape tracking sites know (RR123456785IL, 1Z...), or a number that follows words such as
+    "tracking number". COURIER: the courier's own number, told in its own words. Tracking numbers come first.
+    """
+    out = [(n, TRACKING) for n in find_tracking_numbers(text, PHONE_RE)]
+    seen = {n for n, _ in out}
+    for m in COURIER_RE.finditer(text or ""):
+        raw = m.group(1)
+        n = normalize(raw)
+        if (ORDER_ID_RE.match(raw) or n in seen or len(n) < 8 or not re.search(r"\d{4}", n)
+                or sum(ch.isdigit() for ch in n) < 6 or PHONE_RE.match(n)):
+            continue
+        seen.add(n)
+        out.append((n, COURIER))
+    return out
+
+
+def find_tracking_numbers(text: str, not_these: re.Pattern = BLOCKLIST) -> list[str]:
     if not text:
         return []
     found: list[str] = []
@@ -105,7 +162,7 @@ def find_tracking_numbers(text: str) -> list[str]:
             if ORDER_ID_RE.match(raw):
                 continue
             n = normalize(raw)
-            if len(n) < 8 or not re.search(r"\d", n) or not re.search(r"\d{4}", n) or BLOCKLIST.match(n):
+            if len(n) < 8 or not re.search(r"\d", n) or not re.search(r"\d{4}", n) or not_these.match(n):
                 continue
             found.append(n)
             break
