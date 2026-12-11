@@ -322,31 +322,49 @@ html.on-package { overscroll-behavior-y: contain; }  /* the browser's own pull-t
 .info dt { color: var(--muted); font-size: .82rem; }
 .info dd { margin: 0; overflow-wrap: anywhere; }
 
-.timeline { list-style: none; margin: 0; padding: 0; }
-.timeline li { position: relative; padding: 4px 0 20px; padding-inline-start: 42px; min-height: 50px; }
-/* Each step has a round badge with an icon for its phase: warehouse, plane, customs, van, home... */
-.timeline .t-ico {
+/* The journey in chapters: one for every stage the parcel went through, newest first. A chapter is named
+   once, with the word of the progress line, and its steps are listed under it with their times. */
+.j-head { display: flex; align-items: baseline; gap: 10px; }
+.j-by { margin-inline-start: auto; color: var(--muted); font-size: .78rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.journey { list-style: none; margin: 0; padding: 0; }
+.chapter { position: relative; padding-inline-start: 44px; padding-bottom: 24px; }
+.chapter:last-child { padding-bottom: 2px; }
+.chapter::after {
+  content: ""; position: absolute; inset-inline-start: 14px; top: 34px; bottom: 2px; width: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 60%, transparent), var(--track));
+}
+.chapter:last-child::after { display: none; }
+.chapter .t-ico {
   position: absolute; inset-inline-start: 0; top: 0; width: 30px; height: 30px; border-radius: 50%;
   display: grid; place-items: center; color: var(--c);
   background: var(--bg-2); border: 2px solid color-mix(in srgb, var(--c) 55%, transparent);
 }
-.timeline .t-ico svg { width: 16px; height: 16px; }
-.timeline li::after {
-  content: ""; position: absolute; inset-inline-start: 14px; top: 33px; bottom: 1px; width: 2px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 60%, transparent), var(--track));
-}
-.timeline li:last-child::after { display: none; }
-.timeline li:first-child { font-weight: 650; }
-.timeline li:first-child .t-ico {
+.chapter .t-ico svg { width: 16px; height: 16px; }
+.chapter.latest .t-ico {
   border-color: var(--c); background: color-mix(in srgb, var(--c) 24%, var(--bg-2));
   box-shadow: 0 0 12px color-mix(in srgb, var(--c) 70%, transparent);
 }
-/* The carrier's own words, under the step's name in the reader's language */
-.timeline .t-orig { color: var(--muted); font-size: .86rem; font-weight: 400; margin-top: 2px; }
-.timeline .t-meta { color: var(--muted); font-size: .8rem; font-weight: 400; margin-top: 4px; }
-.timeline li.k-payment { --c: var(--st-out); }
-.timeline li.k-paid { --c: var(--st-delivered); }
-.timeline li.k-scam { --c: var(--st-problem); }
+.ch-head { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-height: 30px; }
+.ch-title { font-weight: 750; font-size: 1.06rem; }
+.ch-now {
+  font-size: .68rem; font-weight: 700; padding: 2px 9px; border-radius: 99px; color: var(--c);
+  background: color-mix(in srgb, var(--c) 15%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+}
+.ch-span { margin-inline-start: auto; color: var(--muted); font-size: .8rem; text-align: end; }
+.ch-steps { list-style: none; margin: 6px 0 0; padding: 0; }
+.ch-day { color: var(--muted); font-size: .72rem; font-weight: 700; letter-spacing: .03em; margin: 12px 0 2px; }
+.ch-day:first-child { margin-top: 2px; }
+.ch-step { display: grid; grid-template-columns: 3.1em minmax(0, 1fr); column-gap: 10px; padding: 5px 0; align-items: baseline; }
+.ch-time { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.ch-main { overflow-wrap: anywhere; line-height: 1.35; }
+.chapter.latest .ch-step:first-child .ch-main, .chapter.latest .ch-day:first-child + .ch-step .ch-main { font-weight: 650; }
+/* The words that told a step, under its name in the reader's language */
+.ch-step .t-orig { color: var(--muted); font-size: .86rem; margin-top: 2px; }
+.ch-step .t-meta { color: var(--muted); font-size: .78rem; margin-top: 2px; }
+.ch-step.k-payment .ch-main { color: var(--st-out); font-weight: 650; }
+.ch-step.k-paid .ch-main { color: var(--st-delivered); font-weight: 650; }
+.ch-step.k-scam .ch-main, .ch-step.s-exception .ch-main { color: var(--st-problem); font-weight: 650; }
+
 
 /* Tax or a fee to pay (server/payments.py): amber while it waits, green once paid, red for a suspected scam.
    Only the buttons lead anywhere, and only to official sites; the message's own link is plain text. */
@@ -688,7 +706,7 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
 [data-theme="glass"] input[type=email], [data-theme="glass"] input[type=number], [data-theme="glass"] input[type=search],
 [data-theme="glass"] select, [data-theme="glass"] textarea { background: rgba(255, 255, 255, 0.65); }
 [data-theme="glass"] select option { background: #fff; }
-[data-theme="glass"] .timeline .t-ico { background: #fff; }
+[data-theme="glass"] .chapter .t-ico { background: #fff; }
 [data-theme="glass"] .sheet { background: rgba(255, 255, 255, 0.82); }
 [data-theme="glass"] .error-box, [data-theme="glass"] .banner.warn { color: #be123c; }
 
@@ -746,13 +764,13 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
 [data-theme="classic"] .pill, [data-theme="classic"] .hero .eta b, [data-theme="classic"] a:hover { text-shadow: none; }
 [data-theme="classic"] .pill, [data-theme="classic"] .card::before, [data-theme="classic"] .step.done .bar,
 [data-theme="classic"] .btn.primary, [data-theme="classic"] .fab, [data-theme="classic"] .group-title .count,
-[data-theme="classic"] .tag.new, [data-theme="classic"] .timeline li .t-ico, [data-theme="classic"] .version-chip { box-shadow: none; }
+[data-theme="classic"] .tag.new, [data-theme="classic"] .chapter .t-ico, [data-theme="classic"] .version-chip { box-shadow: none; }
 [data-theme="classic"] .card-event, [data-theme="classic"] .legend dd { color: #3a3d44; }
 [data-theme="classic"] input:not([type]), [data-theme="classic"] input[type=text], [data-theme="classic"] input[type=password],
 [data-theme="classic"] input[type=email], [data-theme="classic"] input[type=number], [data-theme="classic"] input[type=search],
 [data-theme="classic"] select, [data-theme="classic"] textarea { background: #fff; }
 [data-theme="classic"] select option { background: #fff; }
-[data-theme="classic"] .timeline .t-ico { background: #fff; }
+[data-theme="classic"] .chapter .t-ico { background: #fff; }
 [data-theme="classic"] .sheet { background: #fff; }
 [data-theme="classic"] .error-box, [data-theme="classic"] .banner.warn { color: #b42318; }
 [data-theme="classic"] .banner { background: #f4e6d8; border-color: #ead3bd; }

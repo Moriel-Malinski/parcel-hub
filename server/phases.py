@@ -161,6 +161,75 @@ def kind_of(description: str | None, status: str | None = None, home: tuple = ()
     return kind
 
 
+# ---- The six stages of the progress line: ordered, shipped, on the way, customs, near, delivered ----
+
+ORDERED, SHIPPED, ON_THE_WAY, AT_CUSTOMS, NEAR, DELIVERED = range(6)
+
+# Customs are met twice on a trip between two countries. Those of the country the parcel leaves are part of
+# the way; those of the country it is going to are the "customs" stage, and what comes after them is near.
+_LEAVING = _rx(r"\bexport", r"\boutward\b", r"\borigin\b", r"\bdeparture\b", r"יצוא", r"(?:מדינת|ארץ) ה?מוצא", r"ausfuhr", r"exporta",
+               r"esportazione", r"экспорт", r"експорт", r"出口", r"輸出", r"수출", r"ihracat", r"تصدير", r"निर्यात")
+_ENTERING = _rx(r"\bimport", r"\binward\b", r"\bdestination\b", r"יבוא", r"(?:מדינת|ארץ) ה?יעד", r"einfuhr", r"importa",
+                r"importazione", r"импорт", r"імпорт", r"进口", r"輸入", r"수입", r"ithalat", r"استيراد", r"आयात")
+_BETWEEN_COUNTRIES = (PLANE_OUT, PLANE_IN)
+_MOVING = {PICKUP, WAREHOUSE, WAREHOUSE_IN, WAREHOUSE_OUT, TRANSIT, PLANE, PLANE_OUT, PLANE_IN, SHIP}
+_SILENT = {OTHER, EMAIL, MESSAGE}       # wording we do not know: only the step's status says something
+
+
+def stages(steps: list[dict]) -> list[int]:
+    """For every step, oldest first, the stage of the progress line it belongs to.
+
+    The app shows the journey in chapters, one for each stage the parcel went through, so that "customs"
+    is said once with what happened there under it. A step that says nothing about where the parcel is
+    (a message, a request to pay, a problem) stays in the chapter it came in; when it comes before any step
+    that does say, it goes with the first one that does.
+    Each step is a dict with "description" and "status", and "kind" when it was worked out already.
+    """
+    kinds = [s.get("kind") or kind_of(s.get("description"), s.get("status")) for s in steps]
+    # The last step of the trip between the two countries. Customs before it were the origin's.
+    crossing = [i for i, k in enumerate(kinds) if k in _BETWEEN_COUNTRIES] or [i for i, k in enumerate(kinds) if k in (PLANE, SHIP)]
+    crossed = crossing[-1] if crossing else -1
+    out: list[int | None] = []
+    stage, arrived = None, False                    # arrived: the destination's customs have been met
+    for i, (step, kind) in enumerate(zip(steps, kinds)):
+        status, text = step.get("status"), step.get("description") or ""
+        here = None                                 # what this step itself says about where the parcel is
+        if status == S.DELIVERED or kind == HOME:
+            here = DELIVERED
+        elif status in (S.OUT_FOR_DELIVERY, S.READY_FOR_PICKUP) or kind in (OUT_FOR_DELIVERY, PICKUP_POINT):
+            here = NEAR
+        elif status == S.CUSTOMS or kind in (CUSTOMS, CUSTOMS_DONE):
+            leaving, entering = bool(_LEAVING.search(text)), bool(_ENTERING.search(text))
+            if (leaving and not entering) or (leaving == entering and i < crossed):
+                here = NEAR if arrived else ON_THE_WAY
+            else:
+                here, arrived = AT_CUSTOMS, True
+        elif kind in _MOVING or (status == S.IN_TRANSIT and kind in _SILENT):
+            here = NEAR if arrived else ON_THE_WAY
+        elif status == S.INFO_RECEIVED or kind == LABEL:
+            here = max(stage or ORDERED, SHIPPED)
+        elif status == S.PENDING and stage is None and kind in _SILENT:
+            here = ORDERED                          # the shop's confirmation of the order
+        if here is not None:
+            stage = here
+        out.append(stage)
+    first = next((s for s in out if s is not None), ORDERED)
+    return [first if s is None else s for s in out]
+
+
+_STAGE_OF_STATUS = {S.DELIVERED: DELIVERED, S.OUT_FOR_DELIVERY: NEAR, S.READY_FOR_PICKUP: NEAR, S.CUSTOMS: AT_CUSTOMS,
+                    S.INFO_RECEIVED: SHIPPED, S.PENDING: ORDERED, S.NOT_FOUND: ORDERED}
+
+
+def progress(status: str | None, latest: int | None = None) -> int:
+    """How far along the six stages a package is: from its status, and for a parcel that is on the way
+    (or has a problem, or whose tracking ran out) from the stage of its latest step. A parcel that has left
+    the destination's customs is near, though its status is "on the way" again."""
+    if status in _STAGE_OF_STATUS:
+        return _STAGE_OF_STATUS[status]
+    return latest if latest in (AT_CUSTOMS, NEAR) else ON_THE_WAY
+
+
 def phase_of_kind(kind: str, status: str | None = None) -> str:
     """The phase a kind of step belongs to: which icon it gets."""
     if kind == OTHER and status == S.IN_TRANSIT:

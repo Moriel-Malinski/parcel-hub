@@ -343,12 +343,16 @@
   // Progress steps shown on the detail page; value = index reached.
   const STEP_OF = { pending: 0, not_found: 0, info_received: 1, in_transit: 2, customs: 3, out_for_delivery: 4,
     ready_for_pickup: 4, exception: 2, expired: 2, delivered: 5 };
-  // How far along the six stages a package is. A parcel that left customs is "on the way" again, and the line
-  // does not go back for that: it stays at the end of the customs stage.
-  const stageOf = (p) => (p.status === "in_transit" && p.past_customs ? 3 : STEP_OF[p.status] ?? 0);
+  // How far along the six stages a package is. The server says it (server/phases.py): a parcel that has left
+  // the customs of the country it is going to is "on the way" again by its status, and near by its stage.
+  const stageOf = (p) => p.stage ?? (p.status === "in_transit" && p.past_customs ? 3 : STEP_OF[p.status] ?? 0);
   const STEPS = ["step_ordered", "step_shipped", "step_transit", "step_customs", "step_near", "step_done"];
+  const pastCustoms = (p) => p.status === "in_transit" && p.past_customs && stageOf(p) === 4;
 
-  const statusPill = (s) => `<span class="pill dot s-${esc(s)}">${esc(T("st_" + s))}</span>`;
+  // The status in a word. For a parcel that is on the way again after customs the word alone would hide the news:
+  // its page says both, and its card, where there is less room, says the news.
+  const statusPill = (s, p, brief) => `<span class="pill dot s-${esc(s)}">${esc(
+    !p || !pastCustoms(p) ? T("st_" + s) : brief ? T("ev_customs_done") : `${T("st_" + s)} · ${T("ev_customs_done")}`)}</span>`;
 
   // ---------- router ----------
   function route(hash) {
@@ -584,7 +588,7 @@
           <div class="card-title"><span class="card-name">${esc(name)}</span>
             ${meta ? `<div class="card-meta">${esc(meta)}</div>` : ""}
           </div>
-          ${statusPill(p.status)}
+          ${statusPill(p.status, p, true)}
         </div>
         <div class="card-num mono">${esc(p.tracking_number)}</div>
         ${last ? `<div class="card-event"><span class="grow own-dir">${esc(last)}${p.last_location ? ` <span class="muted">· ${esc(p.last_location)}</span>` : ""}</span><span class="when">${esc(rel(p.last_event_time))}</span></div>` : ""}
@@ -915,6 +919,102 @@
       </section>`;
   }
 
+  // ---------- the journey, in chapters ----------
+  // A package's steps, newest first, gathered by the stage of the progress line each belongs to (the server
+  // says which: server/phases.py). Every stage the parcel went through is a chapter: it is named once, with
+  // the same word as on the line above, and what happened there is listed under it with its time.
+  const STAGE_LOOK = ["pending", "info_received", "in_transit", "customs", "in_transit", "delivered"];   // a chapter's colour, by a status
+  const WITH_NAME = ["payment", "paid", "scam", "problem", "out_for_delivery", "pickup_point"];           // kinds whose name is news in itself
+  const MARK = /^(?:\u{1F4AC}|\u2709)\uFE0F?\s*/u;
+  const dayOf = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+  const fmtDate = (iso) => new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "short" });
+  // The days a chapter covers: "9 Dec", or "10 – 11 Dec" the way the reader's language writes a range.
+  function fmtSpan(from, to) {
+    if (dayOf(from) === dayOf(to)) return fmtDate(to);
+    try { return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short" }).formatRange(new Date(from), new Date(to)); }
+    catch { return `${fmtDate(from)} – ${fmtDate(to)}`; }
+  }
+  const fmtTime = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }); };
+  // Who told a step, as it is shown: an email is an envelope and the shop's name.
+  const teller = (carrier) => (carrier || "").replace(/^Email(?: · )?/, "\u2709 ").trim();
+
+  function chapters(events) {
+    const out = [];
+    for (const e of events) {
+      const stage = e.stage ?? 2, last = out[out.length - 1];
+      if (last && last.stage === stage) last.steps.push(e);
+      else out.push({ stage, steps: [e] });
+    }
+    return out;
+  }
+
+  function chapterIcon(ch) {
+    const has = (phase) => ch.steps.some((e) => e.phase === phase);
+    if (ch.stage === 5) return PHASE_ICON.home;
+    if (ch.stage === 4) return has("pickup_point") ? PHASE_ICON.pickup_point : PHASE_ICON.truck;
+    if (ch.stage === 3) return PHASE_ICON.customs;
+    if (ch.stage === 2) return has("plane") ? PHASE_ICON.plane : has("ship") ? PHASE_ICON.ship : PHASE_ICON.truck;
+    return ch.stage === 1 ? PHASE_ICON.pickup : PHASE_ICON.label;
+  }
+
+  // One step inside a chapter: the words that told it, without the mark of where they came from and without
+  // an order's long number. The step's name in the reader's language goes above them when the words are in
+  // another language, and always for a step whose name is the news (a request to pay, a scam, a problem).
+  function chapterStep(e, p, title) {
+    const raw = e.description === PAID_MARK ? "" : e.description || "";
+    const words = fromMessage(raw) && !["payment", "paid", "scam"].includes(e.kind)
+      ? tidy(raw.replace(MARK, ""), p.tracking_number).replace(/([^.])\.$/, "$1") : raw.replace(MARK, "");
+    const name = ["email", "message", "other"].includes(e.kind) ? "" : kindName(e.kind);
+    const alike = (a, b) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+    if (!words.trim()) return { main: name || T("st_" + (e.status || p.status)), sub: "" };
+    if (name && alike(name, words)) return { main: name, sub: "" };
+    if (name && WITH_NAME.includes(e.kind)) return { main: name, sub: words };
+    return !name || name === title || inMyLanguage(words) ? { main: words, sub: "" } : { main: name, sub: words };
+  }
+
+  function journey(p) {
+    if (!p.events.length) return `<h3>${esc(T("timeline"))}</h3><p class="muted">${esc(T("no_events"))}</p>`;
+    const all = chapters(p.events);
+    const same = (steps) => steps.every((e) => (e.carrier || "") === (steps[0].carrier || ""));
+    const oneTeller = same(p.events) ? teller(p.events[0].carrier) : "";      // told by one source all along: it is named once, at the top
+    return `
+      <h3 class="j-head">${esc(T("timeline"))}${oneTeller ? ` <span class="j-by">${esc(oneTeller)}</span>` : ""}</h3>
+      <ol class="journey">${all.map((ch, n) => {
+        const title = T(STEPS[ch.stage]);
+        const times = ch.steps.map((e) => e.time).filter(Boolean);
+        const days = new Set(times.map(dayOf)).size;
+        const span = times.length ? fmtSpan(times[times.length - 1], times[0]) : "";
+        const by = !oneTeller && same(ch.steps) ? teller(ch.steps[0].carrier) : "";
+        const look = ch.stage === 4 && ["out_for_delivery", "ready_for_pickup"].includes(ch.steps[0].status) ? ch.steps[0].status : STAGE_LOOK[ch.stage];
+        const now = n === 0 && p.status !== "delivered";
+        let day = "";
+        return `
+        <li class="chapter s-${esc(look)}${n === 0 ? " latest" : ""}">
+          <span class="t-ico" aria-hidden="true">${chapterIcon(ch)}</span>
+          <div class="ch-head">
+            <span class="ch-title">${esc(title)}</span>
+            ${now ? `<span class="ch-now">${esc(T("now"))}</span>` : ""}
+            <span class="ch-span">${esc([span, by].filter(Boolean).join(" · "))}</span>
+          </div>
+          <ul class="ch-steps">${ch.steps.map((e) => {
+            const st = chapterStep(e, p, title);
+            const newDay = days > 1 && e.time && dayOf(e.time) !== day;
+            if (e.time) day = dayOf(e.time);
+            const meta = [e.location, oneTeller || by ? "" : teller(e.carrier)].filter(Boolean).join(" · ");
+            return `${newDay ? `<li class="ch-day">${esc(fmtDay(e.time))}</li>` : ""}
+            <li class="ch-step${["payment", "paid", "scam"].includes(e.kind) ? ` k-${e.kind}` : ""}${e.status === "exception" ? " s-exception" : ""}">
+              <time class="ch-time"${e.time ? ` datetime="${esc(e.time)}"` : ""}>${esc(e.time ? fmtTime(e.time) : "")}</time>
+              <div class="ch-body">
+                <div class="ch-main own-dir">${esc(st.main)}</div>
+                ${st.sub ? `<div class="t-orig own-dir">${esc(st.sub)}</div>` : ""}
+                ${meta ? `<div class="t-meta own-dir">${esc(meta)}</div>` : ""}
+              </div>
+            </li>`; }).join("")}
+          </ul>
+        </li>`; }).join("")}
+      </ol>`;
+  }
+
   async function renderDetail(id) {
     state.vtPkg = id;  // so the card grows into this page, and shrinks back on return
     const { package: p } = await api(`/api/packages/${id}`);
@@ -928,7 +1028,7 @@
         ${topBar(T("back"), { back: true })}
         <section class="panel hero" style="view-transition-name:pkg-${p.id}">
           <span class="grab" aria-hidden="true"></span>
-          ${statusPill(p.status)}
+          ${statusPill(p.status, p)}
           <h1>${esc(displayName(p))}</h1>
           <div class="muted mono">${esc(p.tracking_number)}</div>
           ${eta ? `<div class="eta">${esc(T("eta"))}: <b>${esc(eta)}</b></div>` : ""}
@@ -941,13 +1041,7 @@
         ${payPanel(p)}
 
         <section class="panel">
-          <h3>${esc(T("timeline"))}</h3>
-          ${p.events.length ? `<ol class="timeline">${p.events.map((e) => `
-            <li class="s-${esc(e.status || p.status)}${["payment", "paid", "scam"].includes(e.kind) ? ` k-${e.kind}` : ""}">
-              <span class="t-ico" aria-hidden="true">${PHASE_ICON[e.phase] || PHASE_ICON.other}</span>
-              ${((st) => `<div class="own-dir">${esc(st.main)}</div>${st.sub ? `<div class="t-orig own-dir">${esc(st.sub)}</div>` : ""}`)(stepText(e.description, e.kind))}
-              <div class="t-meta">${esc(fmtDateTime(e.time))}${e.location ? " · " + esc(e.location) : ""}${e.carrier ? " · " + esc(e.carrier) : ""}</div>
-            </li>`).join("")}</ol>` : `<p class="muted">${esc(T("no_events"))}</p>`}
+          ${journey(p)}
         </section>
 
         <section class="panel">

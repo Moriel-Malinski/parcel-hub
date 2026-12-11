@@ -20,6 +20,7 @@ Updating a user's install: `update.ps1` (Windows) replaces code only; `data/`, `
 - Escape all data before putting it in HTML (`esc()` in `app.js`); email subjects and carrier text are untrusted.
 - Statuses: use only the ones in `server/statuses.py`. A new provider maps its statuses onto those.
 - The server must stay private: never add code that opens ports on the router, and never suggest `tailscale funnel`.
+- A package's journey is shown in chapters, one for each of the six stages of the progress line. `phases.stages()` says which stage each step belongs to and `phases.progress()` how far the package is. The card and the page must agree (`tests/test_phases.py`). A new kind of step that says where a parcel is goes into `_MOVING`; one that does not stays out of it, so the step keeps the chapter it came in.
 
 ## Helping a user get a free tracking key
 
