@@ -94,8 +94,14 @@ _PROMISED = re.compile(r"(?:\b(?:when|once|as soon as|after|until|will|we['’]l
 # Marketing mail mentions "free shipping" etc.; skip anything that looks like an ad.
 AD_RE = re.compile(r"^\s*(?:פרסומת|advertisement|\[ad\])|\b(?:sale|% off|coupon|deal of the day)\b|קופון|מבצע", re.I)
 
+# Direction marks and the like take no room and nobody sees them, but they stand between the words of a Hebrew
+# text that holds a number or a Latin name, and a rule that looks for two words in a row would miss them.
+_UNSEEN = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+
+
 def classify(subject: str, body: str) -> str | None:
     """Which step does this email announce? None if it isn't a shipping update."""
+    subject, body = _UNSEEN.sub("", subject or ""), _UNSEEN.sub("", body or "")
     if AD_RE.search(subject or ""):
         return None
     head = f"{subject}\n{(body or '')[:1500]}"
@@ -126,9 +132,6 @@ COPY_LABELS = ("Message", "Gmail")      # how inbox.py labels the notification o
 OWN_KEY = "own_emails_read"             # the subjects of the reader's own emails: their length and a hash, not their words
 KEEP_OWN = 400
 SUBJECT = 160                           # as much of a subject as an email's step keeps (_add_event)
-
-
-_UNSEEN = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")    # direction marks and the like: they take no room
 
 
 def _plain(text: str | None) -> str:
@@ -220,7 +223,7 @@ def reread_messages() -> int:
     way = [rx for status, rx in RULES if status == S.IN_TRANSIT][-1]
     changed: set[int] = set()
     for e in db.query("SELECT id, package_id, description FROM events WHERE description LIKE '💬 %' AND status = ?", (S.IN_TRANSIT,)):
-        text = e["description"][2:]
+        text = _UNSEEN.sub("", e["description"][2:])
         if way.search(text) and classify("", text) == S.PENDING:
             with db.tx() as c:
                 c.execute("UPDATE events SET status = ? WHERE id = ?", (S.PENDING, e["id"]))

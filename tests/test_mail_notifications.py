@@ -61,6 +61,10 @@ def test_a_promise_of_news_is_not_news():
     assert read("הזמנתך התקבלה. מועד האספקה במשלוח עד הבית: שלושה ימי עסקים") == S.PENDING
     assert read("אפשר לבחור: במשלוח או באיסוף עצמי") is None
     assert read("הזמנה 73910081 אושרה. עדכון יישלח כשההזמנה תצא מהמחסן") == S.PENDING
+    # Direction marks, which nobody sees, stand between the words of a Hebrew text beside a number: the same reading.
+    assert read("תודה שקנית אצלנו! הזמנה \u200f73910081\u200f התקבלה ואושרה. הודעה על מועד ההגעה תישלח\u200f אליך בקרוב, "
+                "במשלוח\u200f \u200fאו באיסוף מהחנות.") == S.PENDING
+    assert read("החבילה נמסרה\u200f \u200fלשליח") == S.IN_TRANSIT
     # News of a parcel is still news.
     assert read("ההזמנה שלך במשלוח ותגיע בימים הקרובים") == S.IN_TRANSIT
     assert read("החבילה במשלוח אליך") == S.IN_TRANSIT
