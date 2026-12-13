@@ -69,6 +69,7 @@ The helper uses the same address your phone used to open ParcelHub. If you want 
 | is a shop's confirmation of an order: "הזמנתך 1234 התקבלה", "your order #1234 is confirmed", "thank you for your purchase" | adds the order as a package marked "Ordered", with no tracking number yet. The shop's emails and later messages about that order join it, and so does the tracking number when it comes: see [Orders](ORDERS.md). A meal, a ticket and a subscription add nothing |
 | has no number, and comes from a sender that has been telling about one open package | adds it as a step in that package's journey |
 | has no number, is an SMS a company sent under its name, and says "parcel" plainly: "החבילה שלך נאספה ותגיע בימים הקרובים" | adds a package with no number yet, named after the sender. When that sender tells the number, the package gets it |
+| is a notification of the phone's Gmail app, and Gmail is connected to ParcelHub | makes ParcelHub read the mailbox right away. The email itself is what counts: see [Gmail on the phone](#gmail-on-the-phone) |
 | asks for money (tax, customs, a fee) for a parcel that is not in ParcelHub | no package is added; it is listed under *Latest messages* with an "Add package" button, in case the parcel is yours |
 | carries a link that imitates an official site, such as the post office's | nothing, or a red "suspected scam" note if it names one of your packages |
 | anything else: "the courier is on the way" from a number ParcelHub has not heard from, a meal on its way, an advertisement, a sign-in code | nothing; it is listed under *Latest messages* as "Not linked to a package" |
@@ -78,6 +79,20 @@ A request to pay on one of your packages is shown there with a button to the off
 While ParcelHub cannot be reached (you are away without Tailscale, or the computer is asleep), messages wait on the phone and are sent later.
 
 *Settings → Messages from the phone* shows the latest messages that arrived and what was done with each.
+
+## Gmail on the phone
+
+If Gmail is connected to ParcelHub (*Settings → Gmail*), you do not need to tick the Gmail app in the helper: ParcelHub reads the emails themselves, whole, and knows who sent each one.
+
+If you tick it anyway (or listen to all apps), an email reaches ParcelHub twice: as the phone's notification, at once, and from the mailbox. This is what ParcelHub does with the two:
+
+- The notification makes ParcelHub read the mailbox right away instead of at the next full hour. This needs *Check Gmail every hour* to be on.
+- Until the email is read, the notification can add a step to a package it names by its number. It starts no package of its own: the email does that.
+- Once the email is a step in a package's journey, its notification is not shown beside it. The email is the one that stays, marked ✉.
+- An email you send to yourself is no step. A daily digest of your mail, which quotes a shop's subject and its order number, is such an email.
+- When *Check Gmail every hour* is off, nobody reads the mailbox by itself, so a notification of the Gmail app is treated like any other message until you press *Scan Gmail now*.
+
+Without Gmail connected to ParcelHub, a notification of the Gmail app is a message like any other, marked "Gmail".
 
 ## Deliveries inside your country
 

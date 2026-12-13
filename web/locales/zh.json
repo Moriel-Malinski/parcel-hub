@@ -246,6 +246,7 @@
   "msg_step": "已添加到 {p}",
   "msg_added": "新包裹：{p}",
   "msg_ignored": "未关联到包裹",
+  "msg_email": "一封邮件：直接从邮箱读取",
   "helper_clear": "清空列表",
   "auto_theme": "按时钟切换白天和夜晚",
   "auto_theme_hint": "按这台设备的时钟，白天用浅色外观，夜晚用深色外观。",

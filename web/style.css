@@ -113,13 +113,22 @@ a:hover { text-shadow: 0 0 12px rgba(34, 230, 255, 0.6); }
   border-bottom: 1px solid transparent;
   transition: box-shadow .25s ease, border-color .25s ease;
 }
-.top-row { display: flex; align-items: center; gap: 10px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.3rem; letter-spacing: 0.01em; }
+/* A narrow screen has no room for the name and three buttons at full size. They give way in this order: below
+   about 400px the gaps, the picture and the name's letters get a little smaller; then the buttons narrow (to 36px
+   at the least, still easy to press); and only then is the name cut short with "…". Before, the buttons alone
+   were squeezed, on a small phone to half their width.
+   The buttons' share of the squeeze is made so large that the name's share is less than the browser can
+   measure: a name that is narrowed by even a fraction of a pixel loses its last letters to the "…". */
+.top-row { display: flex; align-items: center; gap: min(10px, 2.5vw); }
+.top-row > .icon-btn { flex-shrink: 100000; min-width: 36px; }
+.top-row > .brand { min-width: 0; }
+.brand { display: flex; align-items: center; gap: min(10px, 2.5vw); font-weight: 800; font-size: min(1.3rem, 5.2vw); letter-spacing: 0.01em; }
+.brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .brand span {
   background: linear-gradient(90deg, #fff 0%, #bff7ff 40%, #d9b8ff 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.brand img { width: 36px; height: 36px; filter: drop-shadow(0 0 10px rgba(34, 230, 255, 0.45)); }
+.brand img { width: min(36px, 10vw); height: min(36px, 10vw); flex: none; filter: drop-shadow(0 0 10px rgba(34, 230, 255, 0.45)); }
 .spacer { flex: 1; }
 .sub { color: var(--muted); font-size: .82rem; margin-top: 2px; letter-spacing: .02em; }
 
@@ -164,6 +173,7 @@ input:not([type]), input[type=text], input[type=password], input[type=email], in
 }
 select option { background: #0b0e1d; }
 input::placeholder, textarea::placeholder { color: rgba(141, 151, 181, 0.7); }
+input { text-overflow: ellipsis; }   /* a hint or a value too long for its field ends with "…", and is not cut mid-letter */
 textarea { min-height: 110px; resize: vertical; }
 input:focus, select:focus, textarea:focus, .search:focus {
   outline: none; border-color: rgba(34, 230, 255, 0.7); box-shadow: 0 0 0 3px rgba(34, 230, 255, 0.15), 0 0 20px rgba(34, 230, 255, 0.2);
@@ -172,8 +182,15 @@ input:focus, select:focus, textarea:focus, .search:focus {
   outline: 2px solid var(--neon); outline-offset: 2px;
 }
 .mono { font-family: ui-monospace, "Cascadia Code", "Cascadia Mono", "JetBrains Mono", Consolas, monospace; letter-spacing: .03em; direction: ltr; unicode-bidi: isolate; }
+/* A field for a number or a key is typed left to right. While it is empty it shows a hint in the reader's own
+   language, and that is read from the right in Hebrew and Arabic: or its words come out in the wrong order. */
+[dir="rtl"] input.mono:placeholder-shown { direction: rtl; }
+[dir="rtl"] input.mono { text-align: right; }   /* and what is typed stays on the side where the hint was */
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row > .grow { flex: 1; min-width: 0; }
+/* A field beside buttons asks for room to type in: when the buttons leave it less, they go to the next line.
+   (With no room of its own it was squeezed to a sliver in the languages whose buttons are long.) */
+.row > input.grow { flex-basis: 13rem; }
 .grow { flex: 1; }
 .switch { display: flex; align-items: center; gap: 10px; margin: 12px 0; cursor: pointer; }
 .switch input { width: 20px; height: 20px; accent-color: var(--neon); }
@@ -185,7 +202,9 @@ input:focus, select:focus, textarea:focus, .search:focus {
   background: linear-gradient(135deg, rgba(34, 230, 255, 0.10), rgba(168, 85, 247, 0.10));
 }
 .banner.warn { border-color: rgba(255, 77, 109, 0.4); background: rgba(255, 77, 109, 0.10); color: #ffb3c1; font-weight: 600; }
-.banner.install { display: flex; align-items: center; gap: 10px; }
+.banner.install { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.banner.install > .grow { flex: 1 1 9rem; min-width: 0; overflow-wrap: anywhere; }   /* no room beside the words: the buttons go under them */
+.banner.install > .btn { flex: none; }
 .banner.asked { border-color: color-mix(in srgb, var(--st-out) 45%, transparent); background: color-mix(in srgb, var(--st-out) 10%, transparent); }
 .banner.install img { flex: none; border-radius: 9px; filter: drop-shadow(0 0 8px rgba(34, 230, 255, 0.5)); }
 
@@ -218,8 +237,12 @@ input:focus, select:focus, textarea:focus, .search:focus {
 .card:hover { border-color: color-mix(in srgb, var(--c) 45%, transparent); box-shadow: 0 0 26px color-mix(in srgb, var(--c) 22%, transparent), var(--shadow); }
 .card:active { transform: scale(.985); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-.card-head { display: flex; align-items: flex-start; gap: 10px; position: relative; z-index: 1; }
-.card-title { font-weight: 700; line-height: 1.3; flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 1.02rem; }
+/* The name needs room to be read: when the status beside it would leave it less than 7.5rem (a long status word,
+   a narrow screen, large letters) the status goes to a line of its own, at the far side, and the name keeps the row.
+   Before, the name was squeezed to a letter a line. */
+.card-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 10px; position: relative; z-index: 1; }
+.card-title { font-weight: 700; line-height: 1.3; flex: 1 1 7.5rem; min-width: 0; overflow-wrap: anywhere; font-size: 1.02rem; }
+.card-head > .pill { margin-inline-start: auto; max-width: 100%; }
 .card-meta { color: var(--muted); font-size: .82rem; margin-top: 3px; font-weight: 500; }
 /* A long name or a long last step is cut after two lines on the list; the package's page shows all of it */
 .card-name, .card-event > .grow { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
@@ -308,7 +331,12 @@ html.on-package { overscroll-behavior-y: contain; }  /* the browser's own pull-t
 
 .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin: 20px 0 6px; }
 .steps.five { grid-template-columns: repeat(5, 1fr); }   /* a delivery inside one country: no customs stage */
-.step { text-align: center; font-size: .66rem; color: var(--muted); letter-spacing: .02em; }
+/* --fit: the app makes the names smaller when they do not fit side by side (fitSteps in app.js). */
+.step { text-align: center; font-size: calc(.66rem * var(--fit, 1)); color: var(--muted); letter-spacing: .02em; }
+/* Still too wide at the smallest size that can be read: the columns become equal and long names break. */
+.steps.tight { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.steps.tight.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.steps.tight .step { overflow-wrap: anywhere; hyphens: auto; }
 .step .bar { height: 5px; border-radius: 99px; background: var(--track); margin-bottom: 7px; position: relative; }
 .step.done .bar { background: var(--c, var(--accent)); box-shadow: 0 0 10px var(--c, var(--accent)); }
 .step.now { color: var(--text); font-weight: 700; }
@@ -319,8 +347,10 @@ html.on-package { overscroll-behavior-y: contain; }  /* the browser's own pull-t
   animation: pulse 1.8s ease-in-out infinite;
 }
 
-.info { display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; font-size: .92rem; margin: 0; }
-.info dt { color: var(--muted); font-size: .82rem; }
+/* The names take what they need, up to half of the row; the values keep the rest. (When the names took all they
+   wanted, a long name in large letters left the value a letter a line.) */
+.info { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); gap: 12px 16px; font-size: .92rem; margin: 0; }
+.info dt { color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
 .info dd { margin: 0; overflow-wrap: anywhere; }
 
 .told-note { margin: 12px 0 0; line-height: 1.45; }
@@ -453,7 +483,7 @@ html.on-package { overscroll-behavior-y: contain; }  /* the browser's own pull-t
 .small { font-size: .85rem; }
 /* Text that comes in its own language (a courier's wording, a message from the phone): Hebrew inside an
    English screen keeps its word order, and the other way round. The line still starts on the screen's side. */
-.own-dir { unicode-bidi: plaintext; text-align: left; }
+.own-dir { unicode-bidi: plaintext; text-align: left; overflow-wrap: anywhere; }   /* a long link breaks, and is not cut at the edge */
 [dir="rtl"] .own-dir { text-align: right; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 
@@ -504,8 +534,14 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .qr img { border-radius: 16px; background: #fff; padding: 6px; box-shadow: 0 0 0 1px rgba(34, 230, 255, 0.4), 0 0 30px rgba(34, 230, 255, 0.3); }
 
 /* ---------- help ---------- */
-.legend { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: start; margin: 0; }
-.legend dd { margin: 0; line-height: 1.45; color: #cfd8f2; }
+/* The second column takes the room that is left and no more: a long word breaks there, and is not cut at the edge. */
+.legend { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 14px; align-items: start; margin: 0; }
+.legend dd { margin: 0; line-height: 1.45; color: #cfd8f2; overflow-wrap: anywhere; }
+/* On a narrow phone a status and its explanation do not fit side by side in most languages: the explanation goes under. */
+@media (max-width: 400px) {
+  .legend { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .legend dd { margin-bottom: 12px; }
+}
 .faq { border-top: 1px solid var(--line); padding: 13px 0; }
 .faq summary { cursor: pointer; font-weight: 650; }
 .faq summary::marker { color: var(--neon); }
@@ -544,8 +580,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .top.scrolled + .top-gap { height: 10px; }
 .top.scrolled::before { border-bottom-color: color-mix(in srgb, var(--neon) 18%, transparent); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
 .top .brand img, .top .brand { transition: all .25s ease; }
-.top.scrolled .brand { font-size: 1.1rem; }
-.top.scrolled .brand img { width: 28px; height: 28px; }
+.top.scrolled .brand { font-size: min(1.1rem, 5.2vw); }
+.top.scrolled .brand img { width: min(28px, 10vw); height: min(28px, 10vw); }
 
 /* Cards: subtle 3D tilt under the mouse (set from JS) */
 .card { transform-style: preserve-3d; will-change: transform; }
@@ -614,6 +650,7 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
 }
 .theme-opt.sel { border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon), 0 0 18px color-mix(in srgb, var(--neon) 35%, transparent); }
 .theme-name { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.theme-name > span:first-child { min-width: 0; overflow-wrap: anywhere; }   /* a long name in large letters breaks, and is not cut */
 .slot-marks { font-size: .8rem; letter-spacing: 2px; }
 /* Day and night: the two halves of the day, each with the hour it starts. The picked one is on the screen. */
 .look-hint { margin: -6px 0 12px; }
@@ -740,6 +777,7 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
   background: none; color: var(--text); -webkit-background-clip: initial; background-clip: initial;
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace; text-transform: uppercase; letter-spacing: .14em; font-size: 1.05rem;
 }
+[data-theme="mission"] .brand span { font-size: min(1.05rem, 4.1vw); }   /* see ".top-row": the name gives way on a narrow screen */
 [data-theme="mission"] .panel h3, [data-theme="mission"] .group-title, [data-theme="mission"] .pill, [data-theme="mission"] label.field > span {
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
 }
@@ -910,7 +948,8 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
 }
 .group-title::after { transform-origin: 0 50%; }
-[dir="rtl"] .group-title::after { transform-origin: 100% 50%; }
+/* Right to left the line starts at the title too: it is drawn from the right, and it fades away to the left. */
+[dir="rtl"] .group-title::after { transform-origin: 100% 50%; background: linear-gradient(270deg, var(--line), transparent); }
 
 @supports (animation-timeline: view()) {
   html:not(.no-motion) #list { perspective: 1100px; }
@@ -937,7 +976,8 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
     box-shadow: 0 0 10px var(--neon); transform-origin: 0 50%; scale: 0 1;
     animation: progress linear both; animation-timeline: scroll(root);
   }
-  [dir="rtl"] .top::after { transform-origin: 100% 50%; }
+  /* Right to left it fills from the right. (Written as strongly as the rule above, or that one wins.) */
+  html[dir="rtl"]:not(.no-motion) .top::after { transform-origin: 100% 50%; }
   @keyframes progress { to { scale: 1 1; } }
   html:not(.no-motion) body::before {
     animation: aurora 26s ease-in-out infinite alternate, parallax linear both;

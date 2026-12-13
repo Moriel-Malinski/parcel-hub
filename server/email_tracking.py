@@ -11,6 +11,7 @@ parcel number yet (orders.py, gmail.order_of). Other order-only emails that
 arrive before the tracking number is known are remembered and attached once
 the package appears.
 """
+import hashlib
 import re
 from datetime import datetime, timedelta, timezone, tzinfo
 
@@ -50,8 +51,9 @@ RULES: list[tuple[str, re.Pattern]] = [
     (S.CUSTOMS, re.compile(r"\b(?:customs|import duty|clearance)\b|מכס|שחרור מהמכס", re.I)),
     (S.IN_TRANSIT, re.compile(
         r"\b(?:arrived in (?:your country|israel)|has arrived in|in transit|on (?:its|the) way|has shipped|was shipped|"
-        r"has been shipped|shipped|dispatched)\b|"
-        r"הגיע(?:ה)? (?:לישראל|לארץ)|נשלח(?:ה)?|בדרך אליך|בדרכ[וה] אליך|יצא(?:ה)? מהמחסן|במשלוח|נקלט(?:ה)? (?:אצלנו|במרכז|במחסן)", re.I)),
+        r"has been shipped|shipped|dispatched|collected by (?:the |a |our )?(?:courier|carrier|(?:delivery|shipping|courier) company))\b|"
+        r"הגיע(?:ה)? (?:לישראל|לארץ)|נשלח(?:ה)?|בדרך אליך|בדרכ[וה] אליך|יצא(?:ה)? מהמחסן|במשלוח|נקלט(?:ה)? (?:אצלנו|במרכז|במחסן)|"
+        r"נמסר(?:ה)? ל(?:ידי )?(?:חברת|(?:ה)?שליח|(?:ה)?מוביל|(?:ה)?דואר|הפצה|משלוח)", re.I)),
     (S.PENDING, orders.CONFIRMED),      # the shop got the order: orders.py has the wording, language by language
 ]
 
@@ -59,25 +61,47 @@ RULES: list[tuple[str, re.Pattern]] = [
 # by email are not a parcel on its way: "אישור הזמנה נשלח למייל שלך", "פרטי ההזמנה נשלחו אליך במייל".
 _A_PAPER = re.compile(r"(?:אישור|קבלה|חשבונית|פרטי|פירוט|מידע|קוד|סיכום|הודעה|מייל|אימייל)[^.!?\n]{0,25}$")
 _BY_MAIL = re.compile(r"^[הו]?\s(?:(?:אליך|אלייך|לך|אליכם|לכם)\s)?(?:ב|ל|אל\s)(?:ה)?(?:מייל|אימייל|דוא\"?ל|דואר האלקטרוני|sms|מסרון|כתובת)", re.I)
+# "נמסרה" is "was delivered", and with a carrier after it "was handed to": "ההזמנה נמסרה לחברת השליחויות" is a parcel
+# that has just set out. The same in English: "collected" by the buyer, or "collected by the courier".
+_TO_A_CARRIER = re.compile(r"^\s+(?:ל(?:ידי\s+)?(?:חברת|(?:ה)?שליח|(?:ה)?מוביל|(?:ה)?דואר|הפצה|משלוח)|"
+                           r"by\s+(?:the\s+|a\s+|our\s+)?(?:courier|carrier|(?:delivery|shipping|courier)\s+company))", re.I)
+# And "במשלוח" says that a parcel is on its way ("ההזמנה שלך במשלוח"), but it also names a way of getting an order:
+# "במשלוח או באיסוף עצמי", "מועד האספקה במשלוח עד הבית". A way of getting it is not news of the parcel.
+_A_WAY = re.compile(r"^\s*(?:לבית|עד הבית)?\s*(?:או|/)\s*(?:ב|ל)?(?:איסוף|אסיפה)")
+_OF_SUPPLY = re.compile(r"אספק[הת][^.!?\n]{0,30}$")
 
 
 def _says(rx: re.Pattern, text: str) -> re.Match | None:
-    """Where a rule's wording stands in a text, leaving out "sent" when what was sent is a paper, by email."""
+    """Where a rule's wording stands in a text, leaving out "sent" when what was sent is a paper, by email,
+    "by delivery" when it names the way an order will be handed over, and "delivered" when it was to a carrier."""
     for found in rx.finditer(text):
-        if found.group(0).startswith("נשלח") and (_A_PAPER.search(text[:found.start()]) or _BY_MAIL.search(text[found.end():found.end() + 40])):
+        word, before, after = found.group(0), text[:found.start()], text[found.end():found.end() + 40]
+        if word.lower().endswith(("נמסר", "נמסרה", "collected")) and _TO_A_CARRIER.search(after):
+            continue
+        if word.startswith("נשלח") and (_A_PAPER.search(before) or _BY_MAIL.search(after)):
+            continue
+        if word == "במשלוח" and (_A_WAY.search(after) or _OF_SUPPLY.search(before)):
             continue
         return found
     return None
 
 
-# "We'll tell you when it has shipped" is a promise, not news: after a confirmation it changes nothing.
-_PROMISED = re.compile(r"(?:\b(?:when|once|as soon as|after|until|will|we['’]ll)\b|כש|ברגע ש|כאשר|לאחר ש|אחרי ש|נעדכן|נודיע)[^.!?\n]{0,50}$", re.I)
+# "We'll tell you when it has shipped" is a promise, not news: after a confirmation it changes nothing. So is the
+# Hebrew future: "הודעה תישלח אליך כשההזמנה תצא", "עדכון יישלח בקרוב" (will be sent), "נעדכן", "נודיע".
+_PROMISED = re.compile(r"(?:\b(?:when|once|as soon as|after|until|will|we['’]ll)\b|כש|ברגע ש|כאשר|לאחר ש|אחרי ש|נעדכן|נודיע|תעודכנ?ו?|"
+                       r"יי?שלחו?|תי?שלחו?)[^.!?\n]{0,50}$", re.I)
 
 # Marketing mail mentions "free shipping" etc.; skip anything that looks like an ad.
 AD_RE = re.compile(r"^\s*(?:פרסומת|advertisement|\[ad\])|\b(?:sale|% off|coupon|deal of the day)\b|קופון|מבצע", re.I)
 
+# Direction marks and the like take no room and nobody sees them, but they stand between the words of a Hebrew
+# text that holds a number or a Latin name, and a rule that looks for two words in a row would miss them.
+_UNSEEN = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+
+
 def classify(subject: str, body: str) -> str | None:
     """Which step does this email announce? None if it isn't a shipping update."""
+    subject, body = _UNSEEN.sub("", subject or ""), _UNSEEN.sub("", body or "")
     if AD_RE.search(subject or ""):
         return None
     head = f"{subject}\n{(body or '')[:1500]}"
@@ -93,6 +117,120 @@ def classify(subject: str, body: str) -> str | None:
                     return S.PENDING        # "Your order is confirmed. We will notify you when it has shipped."
             return status
     return None
+
+
+# ---------- an email that also came as a notification of the phone's email app ----------
+# The phone helper can pass on the notifications of every app, the email app's among them. Such a notification
+# says what the email says: its subject, then how it begins. It is taken like any message, because it comes at
+# once and the mailbox is read later. But when the email itself is read from the mailbox, the step that the
+# notification made is a second copy of it, read from less of it and with less care. So where the email stands
+# as a step of a package, its notification's step goes (drop_copies), and a notification that comes later makes
+# none there (stands). An email that the reader sent to himself (a daily digest of his mail) is never a step:
+# its notification's step goes wherever it is, and a later one makes none (remember_own, own_read).
+# All of it is judged package by package, by the email's own step: two shops write "Your order has shipped".
+COPY_LABELS = ("Message", "Gmail")      # how inbox.py labels the notification of an app that is no messenger
+OWN_KEY = "own_emails_read"             # the subjects of the reader's own emails: their length and a hash, not their words
+KEEP_OWN = 400
+SUBJECT = 160                           # as much of a subject as an email's step keeps (_add_event)
+
+
+def _plain(text: str | None) -> str:
+    """A text as it is compared: without the marks nobody sees, with single spaces, in small letters."""
+    return " ".join(_UNSEEN.sub("", text or "").split()).casefold()
+
+
+def _subject(subject: str | None) -> str:
+    """A subject as it is compared. Empty when it is too short to tell one email from another ("Re:")."""
+    said = _plain((subject or "").strip()[:SUBJECT])
+    return said if len(said) >= 8 else ""
+
+
+def _mark(words: str) -> str:
+    return hashlib.sha1(words.encode("utf-8")).hexdigest()[:16]
+
+
+def remember_own(subject: str | None) -> None:
+    """Notes that an email with this subject, which the reader sent to himself, was read from the mailbox."""
+    said = _subject(subject)
+    if said:
+        entry = [len(said), _mark(said)]
+        read = [e for e in db.kv_get(OWN_KEY, []) if e != entry]
+        db.kv_set(OWN_KEY, (read + [entry])[-KEEP_OWN:])
+
+
+def own_read(text: str | None) -> bool:
+    """Does this notification begin with the subject of an email that the reader sent to himself?"""
+    said = _plain(text)
+    read = db.kv_get(OWN_KEY, [])
+    known = {mark for _, mark in read}
+    return any(len(said) >= length and _mark(said[:length]) in known for length in {length for length, _ in read})
+
+
+def _email_steps(pid: int | None = None) -> list[dict]:
+    """The steps that emails made, with their subjects as they are compared."""
+    rows = db.query("SELECT package_id, description FROM events WHERE description LIKE '✉ %' AND carrier LIKE 'Email%'"
+                    + (" AND package_id = ?" if pid is not None else ""), (pid,) if pid is not None else ())
+    return [{"package_id": r["package_id"], "subject": _subject(r["description"][2:])} for r in rows]
+
+
+def stands(pid: int, text: str | None) -> bool:
+    """Is the email that this notification tells of a step of this package already?"""
+    said = _plain(text)
+    return any(e["subject"] and said.startswith(e["subject"]) for e in _email_steps(pid))
+
+
+def _restate(pid: int) -> None:
+    """After a step was taken away or is read differently: the package says what its steps say now.
+
+    recompute() alone never goes back to "ordered", so that a late confirmation does not undo real news. Here
+    the news itself is gone. Only for a package that nobody tracks by a number: its steps are all there is.
+    """
+    from . import tracker
+    pkg = db.one("SELECT * FROM packages WHERE id = ?", (pid,))
+    if pkg and tracker.told_by_messages(pkg) and pkg["status"] not in (S.PENDING, S.DELIVERED):
+        told = db.one("SELECT status FROM events WHERE package_id = ? AND time IS NOT NULL AND status IS NOT NULL "
+                      "AND status != ? ORDER BY time DESC, id DESC LIMIT 1", (pid, S.PENDING))
+        with db.tx() as c:
+            c.execute("UPDATE packages SET status = ? WHERE id = ?", (told["status"] if told else S.PENDING, pid))
+    recompute(pid)
+
+
+def drop_copies(subject: str | None, own: bool = False) -> int:
+    """Takes away the steps that a notification of this email made: on the packages where the email itself is a
+    step, or everywhere when it is the reader's own email, which is a step nowhere. Returns how many."""
+    said = _subject(subject)
+    if not said:
+        return 0
+    where = None if own else {e["package_id"] for e in _email_steps() if e["subject"] == said}
+    gone: dict[int, int] = {}
+    for e in db.query("SELECT id, package_id, description, carrier FROM events WHERE description LIKE '💬 %'"):
+        if where is not None and e["package_id"] not in where:
+            continue
+        if (e["carrier"] or "").split(" · ")[0] in COPY_LABELS and _plain(e["description"][2:]).startswith(said):
+            with db.tx() as c:
+                c.execute("DELETE FROM events WHERE id = ?", (e["id"],))
+            gone[e["package_id"]] = gone.get(e["package_id"], 0) + 1
+    for pid in gone:
+        _restate(pid)
+    return sum(gone.values())
+
+
+def reread_messages() -> int:
+    """After an update that reads words differently: the steps that messages made are read again, as far as
+    that is safe. A message's words are kept, so this needs no mailbox. One correction is made: a step that was
+    taken for "on the way" by words that are still in it, and that the rules now read as the shop's confirmation
+    of the order. Returns how many steps changed."""
+    way = [rx for status, rx in RULES if status == S.IN_TRANSIT][-1]
+    changed: set[int] = set()
+    for e in db.query("SELECT id, package_id, description FROM events WHERE description LIKE '💬 %' AND status = ?", (S.IN_TRANSIT,)):
+        text = _UNSEEN.sub("", e["description"][2:])
+        if way.search(text) and classify("", text) == S.PENDING:
+            with db.tx() as c:
+                c.execute("UPDATE events SET status = ? WHERE id = ?", (S.PENDING, e["id"]))
+            changed.add(e["package_id"])
+    for pid in changed:
+        _restate(pid)
+    return len(changed)
 
 
 # ---------- a list of tracking updates inside one email ----------

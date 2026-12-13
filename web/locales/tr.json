@@ -246,6 +246,7 @@
   "msg_step": "{p} paketine eklendi",
   "msg_added": "Yeni paket: {p}",
   "msg_ignored": "Bir pakete bağlanmadı",
+  "msg_email": "Bir e-posta: doğrudan posta kutusundan okunur",
   "helper_clear": "Listeyi temizle",
   "auto_theme": "Saate göre gündüz ve gece",
   "auto_theme_hint": "Bu cihazın saatine göre gündüz açık, gece koyu görünüm.",

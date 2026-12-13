@@ -61,3 +61,52 @@ def test_the_page_keeps_its_height_when_the_top_bar_shrinks():
     marks = re.search(r"const SHRINK_AT = (\d+), GROW_AT = (\d+);", APP)
     assert marks and int(marks[1]) > int(marks[2]) >= 0
     assert "window.scrollY > 8" not in APP
+
+
+def _rule(selector: str) -> str:
+    """What the stylesheet says for exactly this selector."""
+    m = re.search(r"(?:^|[}\n])\s*" + re.escape(selector) + r"\s*\{([^}]*)\}", CSS)
+    assert m, f"no rule for {selector}"
+    return m.group(1)
+
+
+def test_right_to_left_rules_win_over_the_rules_they_correct():
+    # The line under the top bar fills from the right. The rule it corrects starts with "html:not(.no-motion)":
+    # a rule that names less than that loses to it, and the line filled from the left in Hebrew and Arabic.
+    assert "transform-origin: 0 50%" in _rule("html:not(.no-motion) .top::after")
+    assert "transform-origin: 100% 50%" in _rule('html[dir="rtl"]:not(.no-motion) .top::after')
+    # The line beside a group's title starts at the title: it is drawn from there and fades away from there.
+    mirrored = _rule('[dir="rtl"] .group-title::after')
+    assert "transform-origin: 100% 50%" in mirrored and "linear-gradient(270deg" in mirrored
+    # A hint in an empty number field is in the reader's language, and is read from the right.
+    assert "direction: rtl" in _rule('[dir="rtl"] input.mono:placeholder-shown')
+
+
+def test_a_parcel_number_is_marked_and_not_its_line():
+    """A line that is itself left to right lands on the left of a Hebrew screen, away from the title above it."""
+    assert '<span class="mono">${esc(numberOf(p))}</span>' in APP
+    assert not re.search(r'class="[^"]*mono[^"]*">\$\{esc\(numberOf\(p\)\)\}</div>', APP)
+    assert APP.count("${numberHtml(p)}") == 2      # on the card and on the package's page
+
+
+def test_what_follows_the_mouse_does_not_move_from_under_it():
+    """The card tilts under the mouse. It listens on its wrapper, which stays put: a card that listened on itself
+    lost the mouse at its far edge, straightened, and tilted again at every small movement."""
+    tilt = re.search(r'(\w+)\.addEventListener\("pointermove", \(e\) => \{(?:(?!addEventListener).)*?perspective\(900px\)', APP, re.S)
+    assert tilt and tilt.group(1) == "place", "the tilt must listen on the card's wrapper"
+    assert "place.getBoundingClientRect()" in tilt.group(0) and "c.getBoundingClientRect()" not in tilt.group(0)
+    assert 'place.addEventListener("pointerleave"' in APP
+
+
+def test_texts_give_way_before_they_are_cut():
+    # Station names: the app makes them smaller when they do not fit (fitSteps), and below that they may break.
+    assert "var(--fit, 1)" in _rule(".step") and "overflow-wrap: anywhere" in _rule(".steps.tight .step")
+    assert re.search(r"wirePullToClose\(.*\);\s*fitSteps\(\);", APP)
+    # A card's name keeps room to be read; the status goes under it when both do not fit.
+    assert "flex-wrap: wrap" in _rule(".card-head") and "flex: 1 1 7.5rem" in _rule(".card-title")
+    # Columns that take what is left, and no more.
+    assert "minmax(0, 1fr)" in _rule(".legend") and "minmax(0, 1fr)" in _rule(".info")
+    # Other people's words (messages, carriers' notes) break rather than leave their box.
+    assert "overflow-wrap: anywhere" in _rule(".own-dir")
+    # The top bar's buttons keep a size that can be pressed.
+    assert "min-width: 36px" in _rule(".top-row > .icon-btn")

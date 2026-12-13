@@ -15,7 +15,7 @@ import hashlib
 import re
 from datetime import datetime, timedelta, timezone
 
-from . import db, email_tracking, orders, payments, settings, tracker
+from . import db, email_tracking, gmail, orders, payments, settings, tracker
 from . import statuses as S
 from .detect import COURIER, TRACKING, find_numbers, find_tracking_numbers, mentions
 
@@ -45,7 +45,16 @@ NAMES_A_PARCEL_RE = re.compile(r"\b(?:parcel|package)\b|חביל|דבר(?:\s+ה)
 
 APP_NAMES = {"com.whatsapp": "WhatsApp", "com.whatsapp.w4b": "WhatsApp", "org.telegram.messenger": "Telegram",
              "org.thunderdog.challegram": "Telegram", "com.facebook.orca": "Messenger", "com.viber.voip": "Viber",
-             "org.thoughtcrime.securesms": "Signal"}
+             "org.thoughtcrime.securesms": "Signal", "com.google.android.gm": "Gmail", "com.google.android.gm.lite": "Gmail"}
+
+# The Gmail app, when ParcelHub reads that mailbox itself (gmail.py). Its notification says what the email says,
+# and it comes at once, while the mailbox is read later. So it may add a step to a package that is here, and it
+# makes the mailbox be read now. But the email is the one that counts: where the email is a step, its
+# notification is none, whichever came first (email_tracking.stands, drop_copies). And a notification of an
+# email that the reader sent to himself is no step anywhere, once that email was read.
+# Before this, the same email stood in a package's journey twice, and the reader's own daily digest of his mail
+# stood there as a message "from me".
+MAIL_APPS = {"com.google.android.gm", "com.google.android.gm.lite"}
 
 
 def _label(source: str, app: str | None, sender: str | None) -> str:
@@ -182,7 +191,9 @@ def to_iso(millis: int | None) -> str:
 def handle(*, source: str, app: str | None, sender: str | None, text: str, when: str) -> dict:
     """Use one forwarded message.
 
-    Returns {"result": "step" | "added" | "ignored" | "double" | "pay_unknown" | "scam_unknown", "package": title}.
+    Returns {"result": "step" | "added" | "ignored" | "double" | "email" | "pay_unknown" | "scam_unknown", "package": title}.
+    "email": a notification of the Gmail app that makes no step, because ParcelHub reads that mailbox itself:
+    its email is a step already, or is the reader's own, or it tells of no package that is here.
     "pay_unknown": it asks for money for a package that is not here. Kept aside, no package was added.
     "scam_unknown": its link imitates an official site, and it names no package of ours. Left alone.
     """
@@ -190,6 +201,12 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
     source = "sms" if source == "sms" else "notification"
     if len(text) < 6:
         return {"ok": True, "result": "ignored", "package": None, "package_id": None}
+    mail = source == "notification" and app in MAIL_APPS and gmail.connected()
+    waits = mail and bool(settings.get("gmail_auto_scan"))
+    if waits:
+        gmail.scan_soon()       # an email has just come: the mailbox is read now, and not at the next full hour
+    if mail and email_tracking.own_read(text):
+        return _remember(source, sender, text, when, "email", None)
     if _is_double(text, datetime.now(timezone.utc)):
         return _remember(source, sender, text, when, "double", None)
 
@@ -211,6 +228,13 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
     created = False
     if not matched and scam:
         return _remember(source, sender, text, when, "scam_unknown", None)
+    if mail:
+        # Where its email is a step already, it is no second one. And while the mailbox is being read it starts
+        # no package: the email itself does, and that reading knows the reader's own emails by their address.
+        new_to = [p for p in matched if not email_tracking.stands(p["id"], text)]
+        if (matched and not new_to) or (waits and not matched):
+            return _remember(source, sender, text, when, "email", None)
+        matched = new_to
     junk = bool(LOGIN_CODE_RE.search(text))
     about_delivery = bool(status or asks or DELIVERY_RE.search(text))
     numbers = find_numbers(text)
