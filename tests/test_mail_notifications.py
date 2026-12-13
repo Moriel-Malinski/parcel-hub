@@ -203,6 +203,47 @@ def test_steps_that_messages_made_are_read_again_after_an_update():
     assert email_tracking.reread_messages() == 0        # nothing is left to put right
 
 
+def test_a_message_that_said_nothing_is_read_again_after_an_update():
+    from datetime import datetime, timedelta, timezone
+    from server import payments
+    from server.providers.base import TrackResult
+    settings.update({"country": "IL"})
+    try:
+        recent = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+        long_ago = (datetime.now(timezone.utc) - timedelta(days=60)).isoformat()
+
+        def left(number: str, text: str, when: str) -> int:
+            """A package told by an email, then a message that the earlier version read as nothing, then a tracking
+            site that knows nothing: it was left at "no information yet"."""
+            pkg, _ = tracker.add_package(number, title="Lamp")
+            email_tracking.handle_email(subject="ההזמנה נשלחה אליך", text="ההזמנה נשלחה אליך\nמספר מעקב " + number,
+                                        when=long_ago, store="Lamp House", package_ids=[pkg["id"]])
+            with db.tx() as c:
+                c.execute("INSERT INTO events(package_id, time, description, status, carrier) VALUES(?,?,?,?,?)",
+                          (pkg["id"], when, "💬 " + text, None, "Message · Lamp House"))
+                c.execute("UPDATE packages SET status = ? WHERE id = ?", (S.NOT_FOUND, pkg["id"]))
+            return pkg["id"]
+
+        out = left("LP00700000003095", "עדכון מ-Lamp House: ההזמנה 73910095 יוצאת למסירה היום. שלום דנה, כדאי להיות זמינה בטלפון.", recent)
+        # A link that imitates an official site: such a message moves no status, then and now.
+        scam_text = "המשלוח יוצא למסירה. לתשלום: https://israelpost-il.com/x"
+        assert payments.is_imitation(scam_text, settings.homes(None))
+        scam = left("LP00700000003096", scam_text, recent)
+        old = left("LP00700000003097", "המשלוח יוצא למסירה", long_ago[:11] + "23:59:59+00:00")      # older than what is read again
+
+        assert email_tracking.reread_messages() == 1
+        mine = tracker.get_package(out)
+        assert mine["status"] == S.OUT_FOR_DELIVERY and mine["stage"] == phases.NEAR and mine["events"][0]["status"] == S.OUT_FOR_DELIVERY
+        assert tracker.get_package(scam)["events"][0]["status"] is None
+        assert tracker.get_package(old)["events"][0]["status"] is None
+        # And the site's next "no information" leaves it there.
+        tracker._apply(db.one("SELECT * FROM packages WHERE id = ?", (out,)), TrackResult(status=S.NOT_FOUND), "a made-up site")
+        assert tracker.get_package(out)["status"] == S.OUT_FOR_DELIVERY
+        assert email_tracking.reread_messages() == 0
+    finally:
+        settings.update({"country": ""})
+
+
 def test_the_phone_makes_the_mailbox_be_read_once_for_a_burst(monkeypatch):
     read = []
     monkeypatch.setattr(gmail, "SOON", 0.05)

@@ -233,6 +233,11 @@ def _apply(pkg: dict, res: TrackResult, provider_name: str) -> None:
     status = res.status
     if pkg["status"] == S.DELIVERED and status != S.DELIVERED and res.pending:
         status = S.DELIVERED  # never lose a delivered state to an empty answer
+    if status in S.NOTHING_KNOWN and pkg["status"] not in S.NOTHING_KNOWN and not res.events:
+        # The site knows nothing about this number (many know nothing of a shop's own numbers), while emails or
+        # messages have told where the parcel is. Its answer is no news: the package keeps what it says.
+        # Without this the package fell back to "no information yet" whenever its newest step had no status.
+        status = pkg["status"]
     events = sorted(res.events, key=lambda e: e.time or "", reverse=True)
     latest = events[0] if events else None
 
