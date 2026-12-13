@@ -5,7 +5,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import db, orders, payments, phases, settings
+from . import db, orders, payments, phases, photos, settings
 from . import statuses as S
 from .detect import guess_carrier, mentions, normalize
 from . import carriers, email_tracking
@@ -43,6 +43,7 @@ def get_package(pid: int) -> dict | None:
         pkg["stage"] = phases.progress(pkg["status"], told[0] if told else None)
         # Tax or a fee that was asked for, with ParcelHub's reading of the request (see payments.py).
         pkg["payment"] = payments.summary(pkg["events"], carrier=pkg["carrier"], delivered_at=pkg["delivered_at"], country=home)
+        pkg["photos"] = photos.list_of(pid)     # the pictures the reader keeps with it (photos.py)
     return pkg
 
 
@@ -213,6 +214,7 @@ KEEP_DISMISSED = 200
 
 def delete_package(pid: int) -> None:
     pkg = db.one("SELECT order_ref, store, handle_only FROM packages WHERE id = ?", (pid,))
+    photos.forget(pid)      # its pictures are files: they go before the package does
     with db.tx() as c:
         c.execute("DELETE FROM packages WHERE id = ?", (pid,))
     # An order that is deleted while it has no parcel number is not a parcel to the reader (a ticket, a plan,

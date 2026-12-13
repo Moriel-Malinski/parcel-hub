@@ -62,6 +62,18 @@ A message that asks for money for a parcel is also the most common parcel scam. 
 - A new language needs sample sentences in the tests: one that asks, one that says "paid", one that says nothing is owed, one that only might be.
 - Test texts use made-up numbers. Never copy a user's real message, number or receipt into the repository.
 
+## Photos of a package
+
+The reader keeps pictures with a package: the courier's photo of the delivery, a receipt, the label (`server/photos.py`, `drawPhotos()` in `web/app.js`). Keep these:
+
+- The reader adds them. ParcelHub never fetches a picture, or anything else, from a link in a message or an email. It is the same rule as for payments: a link in a message is how scams reach people, and a server that opens whatever address a message holds can be sent anywhere. A courier's page may also forbid robots to read it. If it should ever be done, then only for addresses that were checked one by one, as `PAYEES` are.
+- What a file is, is told by its first bytes (`photos.kind_of`), never by the name or the type its sender gives. JPEG, PNG and WebP are kept. An SVG is not: it can run a script when it is opened.
+- A picture is a file in `data/photos` under a name made up here. Nothing of the name it came with is used, and a name of another shape is never opened (`photos._NAME`).
+- Only the signed-in reader reaches a picture, and only through its own package. The helper's key does not. A picture is served with `nosniff`, a sandbox policy and `private, no-cache`: the browser may keep it, but asks each time whether it may still show it.
+- The app makes a picture smaller before it sends it (`shrink()`): a canvas draws it and saves it as a JPEG. That also leaves out the camera's notes, such as where the photo was taken. The server's limit (`photos.MAX_BYTES`) is for any other sender.
+- A picture's square has its size before the picture comes (`aspect-ratio`), so the page does not move when it loads (`tests/test_looks.py`).
+- Test pictures are a few made-up bytes or a drawing. Never put a user's photo into the repository.
+
 ## Adding a provider
 
 Create `server/providers/<name>.py` with a `TrackingProvider` subclass (`fetch()`, and `register()` if the API needs numbers registered first), add it to `get_providers()` in `server/providers/__init__.py` (the order there is the fallback order), add a settings key in `server/settings.py`, and add the field to the Settings page.

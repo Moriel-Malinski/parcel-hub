@@ -110,3 +110,16 @@ def test_texts_give_way_before_they_are_cut():
     assert "overflow-wrap: anywhere" in _rule(".own-dir")
     # The top bar's buttons keep a size that can be pressed.
     assert "min-width: 36px" in _rule(".top-row > .icon-btn")
+
+
+def test_a_photo_takes_its_room_before_it_comes():
+    # A picture's square has its size before the picture is loaded. Without that, each picture that arrived
+    # pushed the rest of the package's page down.
+    square = re.search(r"\.photo\s*\{([^}]*)\}", CSS)
+    assert square and re.search(r"aspect-ratio:\s*1\b", square.group(1))
+    # A picture's address is made of numbers only, and its texts go through esc() like every other text.
+    draw = APP[APP.index("function drawPhotos(p)"):APP.index("function openPhoto(p, photoId)")]
+    assert "/api/packages/${Number(p.id)}/photos/${Number(ph.id)}" in draw
+    assert 'esc(T("photos"))' in draw and 'esc(T("photo_add"))' in draw and 'esc(T("photos_hint"))' in draw
+    # What the reader chooses is made smaller before it is sent, and sent as the picture itself.
+    assert "await shrink(file)" in APP and 'c.toBlob(done, "image/jpeg"' in APP

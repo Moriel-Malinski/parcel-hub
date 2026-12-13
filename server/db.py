@@ -53,6 +53,15 @@ CREATE TABLE IF NOT EXISTS events (
     UNIQUE(package_id, time, description)
 );
 CREATE INDEX IF NOT EXISTS idx_events_pkg ON events(package_id, time);
+CREATE TABLE IF NOT EXISTS photos (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    package_id  INTEGER NOT NULL REFERENCES packages(id) ON DELETE CASCADE,
+    file        TEXT NOT NULL,
+    mime        TEXT NOT NULL,
+    size        INTEGER NOT NULL,
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_photos_pkg ON photos(package_id);
 CREATE TABLE IF NOT EXISTS scanned_emails (
     message_id TEXT PRIMARY KEY,
     scanned_at TEXT NOT NULL
