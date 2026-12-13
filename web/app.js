@@ -1441,6 +1441,8 @@
           <label class="field"><span>${esc(T("scan_days"))}</span>
             <input id="gmail_scan_days" type="number" min="1" max="365" value="${esc(s.gmail_scan_days)}"></label>
           <label class="switch"><input type="checkbox" id="gmail_auto_scan" ${s.gmail_auto_scan ? "checked" : ""}> ${esc(T("auto_scan"))}</label>
+          <label class="switch"><input type="checkbox" id="gmail_photos" ${s.gmail_photos ? "checked" : ""}> ${esc(T("gmail_photos"))}</label>
+          <p class="muted small switch-note">${esc(T("gmail_photos_hint"))}</p>
           <div class="row">
             <button class="btn primary" id="saveGmail">${esc(T("save"))}</button>
             <button class="btn" id="testGmail">${esc(T("test"))}</button>
@@ -1590,6 +1592,7 @@
       gmail_app_password: secret("gmail_app_password"),
       gmail_scan_days: +document.getElementById("gmail_scan_days").value || 30,
       gmail_auto_scan: document.getElementById("gmail_auto_scan").checked,
+      gmail_photos: document.getElementById("gmail_photos").checked,
     } });
     document.getElementById("saveGmail").onclick = async () => { try { await saveGmail(); toast(T("saved")); renderSettings(); } catch (e) { toast(e.message); } };
     document.getElementById("testGmail").onclick = async () => {

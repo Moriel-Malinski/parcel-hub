@@ -23,6 +23,7 @@ DEFAULTS = {
     "gmail_app_password": "",
     "gmail_scan_days": 30,
     "gmail_auto_scan": True,
+    "gmail_photos": False,         # take the delivery photo that a shop's "delivered" email shows (mailphotos.py)
     "refresh_hours": 6,
     "language": "en",
     "country": "",                 # where parcels are received (ISO code), for choosing the post office and customs to offer

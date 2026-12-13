@@ -375,7 +375,8 @@ def get_settings():
 def put_settings(body: dict, request: Request):
     _cookie_only(request)
     allowed = {"provider", "seventeentrack_key", "ship24_key", "gmail_address", "gmail_app_password",
-               "gmail_scan_days", "gmail_auto_scan", "refresh_hours", "language", "country", "timezone", "utc_offset"}
+               "gmail_scan_days", "gmail_auto_scan", "gmail_photos", "refresh_hours", "language", "country", "timezone",
+               "utc_offset"}
     changes = {}
     for k, v in body.items():
         if k not in allowed:
@@ -386,6 +387,8 @@ def put_settings(body: dict, request: Request):
             v = v.strip()
         if k in ("gmail_scan_days", "refresh_hours"):
             v = max(1, min(int(v), 365 if k == "gmail_scan_days" else 48))
+        if k == "gmail_photos":
+            v = v is True
         if k == "provider" and v not in ("auto", "17track", "ship24", "demo"):
             raise HTTPException(400, "Unknown provider")
         if k == "country":
@@ -402,7 +405,10 @@ def put_settings(body: dict, request: Request):
         changes[k] = v
     if "gmail_address" in changes and changes["gmail_address"] == "":
         changes["gmail_app_password"] = ""
+    photos_on = changes.get("gmail_photos") is True and not settings.get("gmail_photos")
     settings.update(changes)
+    if photos_on:
+        gmail.read_again()      # the emails that are here already have their photos taken at the next reading
     return get_settings()
 
 

@@ -125,6 +125,8 @@
   "app_password": "App-Passwort",
   "scan_days": "Zurückblicken (Tage)",
   "auto_scan": "Gmail stündlich prüfen",
+  "gmail_photos": "Zustellfoto aus der E-Mail des Shops aufbewahren",
+  "gmail_photos_hint": "Wenn die „Zugestellt“-E-Mail eines Shops ein Foto des Pakets zeigt, lädt ParcelHub es vom eigenen Server des Shops und bewahrt es beim Paket auf. Das Laden verrät dem Server des Shops, dass die E-Mail gelesen wurde, und die Adresse deines Servers.",
   "test": "Testen",
   "scan_now": "Gmail jetzt scannen",
   "scanning": "Wird gescannt…",

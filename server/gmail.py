@@ -15,7 +15,7 @@ from email.header import decode_header, make_header
 from datetime import timezone
 from email.utils import parseaddr, parsedate_to_datetime
 
-from . import db, email_tracking, orders, payments, settings, tracker
+from . import db, email_tracking, mailphotos, orders, payments, settings, tracker
 from . import statuses as S
 from .detect import DETECTOR_VERSION, find_tracking_numbers, normalize
 
@@ -215,6 +215,11 @@ def ready_to_reread() -> bool:
     return reread_due() and zone_settled()
 
 
+def read_again() -> None:
+    """The next reading of the mailbox reads all its emails again: a setting changed what is taken from them."""
+    db.kv_set("detector_version", None)
+
+
 def _start_reread() -> bool:
     """Forgets which emails were read, so that this scan reads them all again. False when there is no need, or not yet."""
     if not ready_to_reread():
@@ -332,10 +337,16 @@ def _scan(days: int | None = None, quick: bool = False) -> dict:
                 when, order_date = sent.isoformat(), sent.date().isoformat()
             except Exception:
                 when = order_date = None
-            new, order, told = take(subject, text, _decode(msg.get("From", "")), when, order_date, address)
+            sender = _decode(msg.get("From", ""))
+            new, order, told = take(subject, text, sender, when, order_date, address)
             added += new
             orders_added += 1 if order else 0
             steps += told
+            if cfg.get("gmail_photos") and not is_own(sender, address):
+                try:        # the photo in a shop's "delivered" email (mailphotos.py)
+                    mailphotos.keep(msg, subject, text, sender, when, mid)
+                except Exception:   # a picture is an extra: the reading of the mailbox goes on without it
+                    log.exception("Taking the photo of an email failed")
             with db.tx() as c:
                 c.execute("INSERT OR IGNORE INTO scanned_emails(message_id, scanned_at) VALUES(?, ?)",
                           (mid, db.now_iso()))

@@ -125,6 +125,8 @@
   "app_password": "Contraseña de aplicación",
   "scan_days": "Buscar hacia atrás (días)",
   "auto_scan": "Revisar Gmail cada hora",
+  "gmail_photos": "Guardar la foto de entrega del correo de la tienda",
+  "gmail_photos_hint": "Cuando el correo de «entregado» de una tienda muestra una foto del paquete, ParcelHub la carga desde el propio servidor de la tienda y la guarda con el paquete. Al cargarla, el servidor de la tienda sabe que el correo se ha leído y conoce la dirección de tu servidor.",
   "test": "Probar",
   "scan_now": "Escanear Gmail ahora",
   "scanning": "Escaneando…",
