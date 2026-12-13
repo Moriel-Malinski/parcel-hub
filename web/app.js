@@ -1019,8 +1019,9 @@
     catch { return `${fmtDate(from)} – ${fmtDate(to)}`; }
   }
   const fmtTime = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }); };
-  // Who told a step, as it is shown: an email is an envelope and the shop's name.
-  const teller = (carrier) => (carrier || "").replace(/^Email(?: · )?/, "\u2709 ").trim();
+  // Who told a step, as it is shown: an email is an envelope and the shop's name, and a message of an app that
+  // has no name here is a speech bubble and its sender (the server's word for it, "Message", is English).
+  const teller = (carrier) => (carrier || "").replace(/^Email(?: · )?/, "\u2709 ").replace(/^Message(?: · )?/, "\u{1F4AC} ").trim();
 
   function chapters(events) {
     const out = [];
@@ -1626,7 +1627,8 @@
     const outcome = (m) => m.result === "step" ? T("msg_step", { p: m.package || "" })
       : m.result === "added" ? T("msg_added", { p: m.package || "" })
       : m.result === "pay_unknown" ? T("msg_pay_unknown")
-      : m.result === "scam_unknown" ? T("msg_scam_unknown") : T("msg_ignored");
+      : m.result === "scam_unknown" ? T("msg_scam_unknown")
+      : m.result === "email" ? T("msg_email") : T("msg_ignored");
     list.innerHTML = data.recent.length ? `
       <div class="row" style="justify-content:space-between"><b>${esc(T("helper_recent"))}</b>
         <button class="btn small" id="helperClear">${esc(T("helper_clear"))}</button></div>

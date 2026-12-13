@@ -246,6 +246,7 @@
   "msg_step": "Aggiunto a {p}",
   "msg_added": "Nuovo pacco: {p}",
   "msg_ignored": "Non collegato a un pacco",
+  "msg_email": "Un'email: viene letta direttamente dalla casella",
   "helper_clear": "Svuota l'elenco",
   "auto_theme": "Giorno e notte, secondo l’ora",
   "auto_theme_hint": "Un aspetto chiaro di giorno e scuro di notte, secondo l’orologio di questo dispositivo.",

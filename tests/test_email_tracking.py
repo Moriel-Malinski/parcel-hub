@@ -37,6 +37,20 @@ def test_classify():
     assert email_tracking.classify("החבילה ממתינה לאיסוף בלוקר", "") == S.READY_FOR_PICKUP
 
 
+def test_handed_to_a_carrier_is_on_the_way_and_not_delivered():
+    read = lambda text: email_tracking.classify("", text)
+    # One Hebrew word says "was delivered" and "was handed to". With a carrier after it the parcel has just set out.
+    for said in ("ההזמנה נמסרה לחברת המשלוחים ותגיע בימים הקרובים", "החבילה נמסרה לשליח", "החבילה נמסרה לידי חברת השילוח",
+                 "החבילה נמסרה לדואר", "ההזמנה נמסרה להפצה",
+                 "Your parcel was collected by the courier", "Your order has been collected by our carrier"):
+        assert read(said) == S.IN_TRANSIT, said
+        assert email_tracking.classify(said, "") == S.IN_TRANSIT, said          # as an email's subject, too
+    for said in ("החבילה נמסרה", "ההזמנה נמסרה בהצלחה", "החבילה נמסרה לך", "החבילה נמסרה לשכן בדירה 4", "ההזמנה נמסרה ללקוח",
+                 "Your parcel was collected", "Collected by you at the parcel shop", "Your order has been delivered"):
+        assert read(said) == S.DELIVERED, said
+    assert read("החבילה לא נמסרה") == S.EXCEPTION
+
+
 def test_journey_from_emails_same_scan():
     scan(CONFIRM, SHIPPED, AD, FOOD)
     p = db.one("SELECT * FROM packages WHERE tracking_number = 'TMU123456789'")

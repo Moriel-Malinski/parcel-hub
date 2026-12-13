@@ -3,7 +3,11 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
-## 0.15.2 — Hebrew and Arabic line up, and every language fits a small phone
+## 0.15.2 — An order stays "Ordered" until it is sent; Hebrew and Arabic line up; every language fits a small phone
+- An order went to "On the way" when its shop had only promised news ("an update will be sent to you") or named the ways of getting an order ("by delivery or pickup"). Both are now read as what they are, and the order stays "Ordered" until the shop says it was sent. An order that such a message had moved on goes back to "Ordered" by itself after the update
+- With Gmail connected, and the phone helper listening to the Gmail app too, an email stood twice in a package's journey: once read from the mailbox and once as the phone's notification of it. And an email that you send to yourself, such as a daily digest of your mail that quotes a shop's subject, stood there as a message "from me". Now the email is the one that counts: where it is a step, its notification is none; your own emails are no step; and a notification starts no package of its own. What it does is make ParcelHub read the mailbox right away instead of at the next full hour (when "Check Gmail every hour" is on). Doubles that are in a journey already go away when the emails are read again after the update
+- "The order was handed to the delivery company" ("ההזמנה נמסרה לחברת המשלוחים", "החבילה נמסרה לשליח", "collected by the courier") was read as "Delivered". It is "On the way"
+- A message from an app that ParcelHub has no name for was marked with the English word "Message" in every language. It is now marked with a speech bubble
 - Hebrew: "לפני שעתיים (2)" is now "לפני שעתיים". The browser's own Hebrew wording says the count again in brackets after "an hour ago" and "two hours ago"; ParcelHub takes it out
 - The last half minute before the hour read "60 minutes ago", and the last half hour before a full day "24 hours ago". They now read "1 hour ago" and "yesterday"
 - Hebrew and Arabic: the parcel number stood on the left of its card and of the package's page, away from the title above it. It now stands under the title with the other lines (the number itself is still written left to right)

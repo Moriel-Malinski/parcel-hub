@@ -246,6 +246,7 @@
   "msg_step": "Ajouté à {p}",
   "msg_added": "Nouveau colis : {p}",
   "msg_ignored": "Non relié à un colis",
+  "msg_email": "Un e-mail : lu directement dans la boîte de réception",
   "helper_clear": "Vider la liste",
   "auto_theme": "Jour et nuit, selon l’heure",
   "auto_theme_hint": "Une apparence claire le jour et sombre la nuit, selon l’horloge de cet appareil.",

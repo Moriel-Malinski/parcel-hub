@@ -453,6 +453,13 @@ def _loop() -> None:
     time.sleep(5)
     while True:
         try:
+            # After an update that reads words differently, the steps that messages made are read again
+            # (emails are read again from the mailbox, below; a message's words are kept here).
+            from .detect import DETECTOR_VERSION
+            if db.kv_get("messages_version") != DETECTOR_VERSION:
+                from . import email_tracking
+                email_tracking.reread_messages()
+                db.kv_set("messages_version", DETECTOR_VERSION)
             cfg = settings.get_all()
             # Every hour, and right after an update that reads emails differently: what it puts right
             # (a parcel shown "in customs" after it left) should not wait for the next hour.

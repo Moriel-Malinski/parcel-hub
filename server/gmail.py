@@ -9,6 +9,7 @@ import html
 import imaplib
 import logging
 import re
+import threading
 import time
 from email.header import decode_header, make_header
 from datetime import timezone
@@ -224,13 +225,82 @@ def _start_reread() -> bool:
     return True
 
 
-def scan(days: int | None = None) -> dict:
+def take(subject: str, text: str, sender: str, when: str | None, order_date: str | None,
+         address: str | None) -> tuple[list[int], bool, int]:
+    """What one email brings. `text` is its subject and its body, `address` the reader's own.
+    Returns (the packages it added, did it start an order, the steps it added)."""
+    store = _store_name(sender)
+    pkg_ids, new = packages_of(subject, text, store, order_date)
+    order, steps, own = None, 0, is_own(sender, address)
+    if own:
+        email_tracking.remember_own(subject)
+    else:
+        if not pkg_ids:             # no parcel number in it: is it a new order's confirmation?
+            order = order_of(subject, text, store, when, order_date, sender)
+            if order:
+                pkg_ids = [order]
+        # Turn "shipped / arrived / out for delivery / delivered" emails into journey steps.
+        steps = email_tracking.handle_email(subject=subject, text=text, when=when, store=store,
+                                            package_ids=pkg_ids, country=shop_country(sender))
+    # The same email as a notification of the phone's email app, which the phone passed on: where the email is a
+    # step now, that copy goes. The reader's own email is a step nowhere, so its copy goes wherever it is.
+    email_tracking.drop_copies(subject, own)
+    return new, bool(order), steps
+
+
+def connected() -> bool:
+    """Does ParcelHub read the mailbox itself?"""
+    cfg = settings.get_all()
+    return bool(cfg.get("gmail_address") and cfg.get("gmail_app_password"))
+
+
+# The phone says that an email has just come (inbox.py): the mailbox is read now, and not at the next full hour.
+# Emails often come two or three together, so the reading waits a moment, and one more reading follows if the
+# phone spoke again meanwhile.
+SOON = 8.0
+RECENT_DAYS = 2     # that reading looks at the last two days only. The hourly one reads the whole period, as before.
+_asked = threading.Event()
+_reader_lock = threading.Lock()
+_reader: threading.Thread | None = None
+
+
+def _read_when_asked() -> None:
+    while _asked.is_set():
+        time.sleep(SOON)
+        _asked.clear()
+        try:
+            scan(RECENT_DAYS, quick=True)
+        except Exception:  # the next notification, or the next hour, tries again
+            log.exception("Reading the mailbox after a notification failed")
+
+
+def scan_soon() -> None:
+    global _reader
+    _asked.set()
+    with _reader_lock:
+        if _reader is None or not _reader.is_alive():
+            _reader = threading.Thread(target=_read_when_asked, daemon=True, name="parcelhub-mail")
+            _reader.start()
+
+
+_scan_lock = threading.Lock()       # the hourly reading and one that the phone asked for do not run side by side
+
+
+def scan(days: int | None = None, *, quick: bool = False) -> dict:
+    """Reads the mailbox. `quick` is the reading that the phone asked for: it leaves the hourly reading's clock
+    alone, and it does not start the reading of all emails again that follows an update."""
+    with _scan_lock:
+        return _scan(days, quick)
+
+
+def _scan(days: int | None = None, quick: bool = False) -> dict:
     cfg = settings.get_all()
     address, password = cfg.get("gmail_address"), cfg.get("gmail_app_password")
     if not address or not password:
         return {"ok": False, "error": "Gmail is not connected"}
     days = int(days or cfg.get("gmail_scan_days") or 30)
-    _start_reread()
+    if not quick:
+        _start_reread()
 
     added, seen_msgs, steps, orders_added = [], 0, 0, 0
     try:
@@ -262,18 +332,10 @@ def scan(days: int | None = None) -> dict:
                 when, order_date = sent.isoformat(), sent.date().isoformat()
             except Exception:
                 when = order_date = None
-            sender = _decode(msg.get("From", ""))
-            store = _store_name(sender)
-            pkg_ids, new = packages_of(subject, text, store, order_date)
+            new, order, told = take(subject, text, _decode(msg.get("From", "")), when, order_date, address)
             added += new
-            if not is_own(sender, address):
-                if not pkg_ids:             # no parcel number in it: is it a new order's confirmation?
-                    order = order_of(subject, text, store, when, order_date, sender)
-                    if order:
-                        pkg_ids, orders_added = [order], orders_added + 1
-                # Turn "shipped / arrived / out for delivery / delivered" emails into journey steps.
-                steps += email_tracking.handle_email(subject=subject, text=text, when=when, store=store,
-                                                     package_ids=pkg_ids, country=shop_country(sender))
+            orders_added += 1 if order else 0
+            steps += told
             with db.tx() as c:
                 c.execute("INSERT OR IGNORE INTO scanned_emails(message_id, scanned_at) VALUES(?, ?)",
                           (mid, db.now_iso()))
@@ -283,7 +345,8 @@ def scan(days: int | None = None) -> dict:
         except Exception:
             pass
 
-    db.kv_set("last_gmail_scan", db.now_iso())
+    if not quick:
+        db.kv_set("last_gmail_scan", db.now_iso())
     db.kv_set("last_gmail_error", None)
     if added:
         tracker.refresh_async(added)

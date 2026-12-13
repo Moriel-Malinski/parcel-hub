@@ -246,6 +246,7 @@
   "msg_step": "Adicionado a {p}",
   "msg_added": "Novo pacote: {p}",
   "msg_ignored": "Não vinculado a um pacote",
+  "msg_email": "Um e-mail: é lido diretamente da caixa de correio",
   "helper_clear": "Limpar a lista",
   "auto_theme": "Dia e noite, pelo relógio",
   "auto_theme_hint": "Uma aparência clara de dia e escura à noite, pelo relógio deste dispositivo.",
