@@ -125,6 +125,8 @@
   "app_password": "앱 비밀번호",
   "scan_days": "검색 기간 (일)",
   "auto_scan": "매시간 Gmail 확인",
+  "gmail_photos": "쇼핑몰 이메일의 배송 완료 사진 보관",
+  "gmail_photos_hint": "쇼핑몰의 \"배송 완료\" 이메일에 택배 사진이 있으면 ParcelHub가 쇼핑몰 서버에서 불러와 택배와 함께 보관합니다. 사진을 불러오면 이메일을 읽었다는 사실과 내 서버의 주소가 쇼핑몰 서버에 전달됩니다.",
   "test": "테스트",
   "scan_now": "지금 Gmail 검색",
   "scanning": "검색 중…",

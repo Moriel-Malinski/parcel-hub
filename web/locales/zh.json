@@ -125,6 +125,8 @@
   "app_password": "应用专用密码",
   "scan_days": "回溯天数",
   "auto_scan": "每小时检查 Gmail",
+  "gmail_photos": "保存商家邮件里的签收照片",
+  "gmail_photos_hint": "当商家的“已送达”邮件里有包裹照片时，ParcelHub 会从商家自己的服务器加载它，并和包裹保存在一起。加载照片会让商家的服务器知道这封邮件已被阅读，以及你的服务器地址。",
   "test": "测试",
   "scan_now": "立即扫描 Gmail",
   "scanning": "扫描中…",

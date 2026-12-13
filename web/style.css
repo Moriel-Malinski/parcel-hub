@@ -193,7 +193,10 @@ input:focus, select:focus, textarea:focus, .search:focus {
 .row > input.grow { flex-basis: 13rem; }
 .grow { flex: 1; }
 .switch { display: flex; align-items: center; gap: 10px; margin: 12px 0; cursor: pointer; }
-.switch input { width: 20px; height: 20px; accent-color: var(--neon); }
+.switch input { width: 20px; height: 20px; accent-color: var(--neon); flex: none; }
+/* What a switch does, in a sentence or two under it, starting where the switch's words start:
+   the box (20px), the room a browser leaves around a box (7px), and the gap. */
+.switch-note { margin: -6px 0 14px; padding-inline-start: 37px; line-height: 1.45; }
 
 /* ---------- banners ---------- */
 .banner {

@@ -125,6 +125,8 @@
   "app_password": "App password",
   "scan_days": "Look back (days)",
   "auto_scan": "Check Gmail every hour",
+  "gmail_photos": "Keep the delivery photo from a shop's email",
+  "gmail_photos_hint": "When a shop's \"delivered\" email shows a photo of the parcel, ParcelHub loads it from the shop's own server and keeps it with the package. Loading it tells the shop's server that the email was read, and the address of your server.",
   "test": "Test",
   "scan_now": "Scan Gmail now",
   "scanning": "Scanning…",

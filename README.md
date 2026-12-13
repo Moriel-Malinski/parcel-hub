@@ -23,7 +23,7 @@ ParcelHub puts them together:
 - **15 languages** (English, Hebrew, Arabic, Russian, Ukrainian, Spanish, French, German, Italian, Portuguese, Turkish, Hindi, Chinese, Japanese, Korean), right-to-left aware.
 - **Delivery text messages from your phone** (Android): the small [ParcelHub Helper](docs/HELPER.md) app passes courier texts to ParcelHub, and they become steps in the package's journey. Few messages are kept: the last 200 the helper caught stay on the phone, ParcelHub lists the last 30 that arrived, and a message about one of your packages stays as a step in its journey ([how long messages are kept](docs/HELPER.md#how-long-messages-are-kept)).
 - **Tax and fees to pay, with scams kept out**: when the post office or a courier asks for tax, customs or a fee, the package shows the sum and a button to the official site where it is paid. ParcelHub opens only official sites from its own list, never a link from a message: the post offices of 29 countries, the customs of 16, and DHL, UPS and FedEx, each address opened and read before it went in. A link that imitates an official site is marked as a suspected scam, and a message that asks for money for a parcel you do not have adds nothing. See [docs/PAYMENTS.md](docs/PAYMENTS.md).
-- **Photos with a package**: keep the courier's photo of the delivery, a receipt or the label with the package it belongs to. You add them from your phone; they are made smaller first, lose the camera's notes (such as where the photo was taken), and stay on your own server.
+- **Photos with a package**: keep the courier's photo of the delivery, a receipt or the label with the package it belongs to. You add them from your phone; they are made smaller first, lose the camera's notes (such as where the photo was taken), and stay on your own server. If you turn it on, ParcelHub also takes the delivery photo that a shop puts in its "delivered" email.
 - **Five looks to choose from**: Glass + Neon, Neon, Glass, Mission control and Classic. **Day and night by the clock**: a light look by day and a dark one at night, by the clock of each phone or computer, with the looks and the hours yours to choose. Cards with a journey line, swipe to archive or refresh, pull an open order down to close it, and motion you can turn off.
 - **Step-by-step Getting started guide** and Help page built into the app.
 - **On your screen**: install it as an app on your computer (own window and icon), a Desktop icon on Windows, and a QR code to open it on your phone. No app store needed.
@@ -109,6 +109,14 @@ Full guide, including free HTTPS with `tailscale serve`: [docs/TAILSCALE.md](doc
 
 ParcelHub uses Gmail's IMAP with an **app password** (Google Account → Security → 2-Step Verification → App passwords). No Google Cloud project is needed. It opens your mail **read-only**, searches the last 30 days (configurable) for shipping emails and order confirmations, and checks again every hour. It never changes, moves, or sends anything.
 
+**The delivery photo from a shop's email** (off until you turn it on in Settings, under Gmail). Some shops show a photo of the delivered parcel in their "delivered" email. The photo is not inside the email: the email holds its address on the shop's file server, and whatever shows the email loads it from there. With this on, ParcelHub does the same and keeps the photo with the package, under "Photos". Its limits:
+
+- Only an email that reads "delivered", about a parcel that ParcelHub already followed before that email came. A made-up delivery notice about a parcel nobody followed loads nothing.
+- Only a photo (a JPEG), only from an address under the sender's own domain, over https and without cookies. Not another site's picture, not a tracking dot, and never an address that leads to your own computer, your home network or a VPN.
+- ParcelHub cannot see what a picture shows. It takes the first photos that such an email shows from the shop's own server, two at most; in some shops' emails that may be a picture of the goods. A photo is taken once: delete it, and it stays deleted.
+- Loading the photo tells the shop's server that the email was read, and the address of your server. Gmail hides that from senders by loading pictures through Google; ParcelHub loads it straight from your server. That is why it is your choice.
+- When you turn it on, the emails of the last days are read again, so a parcel that was delivered already gets its photo too, if the shop still serves it.
+
 ## Configuration
 
 Everything can be set from the Settings page. You can also use a `.env` file (see [.env.example](.env.example)); values there win over the Settings page.
@@ -130,7 +138,7 @@ Run options: `python run.py --port 8787 --host 0.0.0.0` (use `--host 127.0.0.1` 
 - API keys and the Gmail app password are **write-only** in the web app: you can set or remove them, but the page never shows them again.
 - `data/` (database, settings, keys) is in `.gitignore`. Back it up; don't commit it.
 - Don't expose port 8787 to the internet with port forwarding or `tailscale funnel`. Use Tailscale's private network instead.
-- A picture is added by you, never fetched from a link in a message. Only JPEG, PNG and WebP are kept, told by the file's own first bytes, and a picture is shown only to you, signed in.
+- A picture is added by you, never fetched from a link in a text message. The one thing ParcelHub can load by itself, and only if you turn it on, is the photo in a shop's "delivered" email, from the sender's own domain (`server/mailphotos.py`). Only JPEG, PNG and WebP are kept, told by the file's own first bytes, and a picture is shown only to you, signed in.
 - Text from a message or an email is never made into a link. The only addresses ParcelHub opens for a payment are the official sites listed in `server/payees.py` ([docs/PAYMENTS.md](docs/PAYMENTS.md)).
 
 ## Project layout
@@ -145,6 +153,7 @@ server/            FastAPI backend
   payments.py      requests to pay tax or fees: how they are read, and how scams are told apart
   payees.py        who is paid, country by country: the only addresses ParcelHub opens for a payment
   photos.py        the pictures you keep with a package (files in data/photos)
+  mailphotos.py    the delivery photo in a shop's "delivered" email, taken when you turn it on
   paywords.py      the words a request to pay is made of, language by language
 parcelhub_mcp.py   plugin for AI assistants (MCP server)
   providers/       17TRACK, Ship24, Demo

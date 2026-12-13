@@ -3,6 +3,14 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.17.0 — The delivery photo from a shop's email
+- Some shops show a photo of the delivered parcel in their "delivered" email. ParcelHub can now take that photo and keep it with the package, under "Photos". Turn it on in Settings, under Gmail: "Keep the delivery photo from a shop's email"
+- The photo is not inside the email. The email holds its address on the shop's file server, and whatever shows the email loads it from there. ParcelHub now does the same
+- It is off until you turn it on: loading the photo tells the shop's server that the email was read, and the address of your server
+- When you turn it on, the emails of the last days are read again, so a parcel that was delivered already gets its photo too, if the shop still serves it
+- One kind of picture is loaded and no other: a photo (JPEG) in an email that reads "delivered", about a parcel that ParcelHub already followed before that email came, from an address under the sender's own domain. Not another site's picture, not a tracking dot, never a link from a text message, and never an address that leads to your own computer, your home network or a VPN
+- ParcelHub cannot see what a picture shows. It takes the first photos that such an email shows from the shop's own server, two at most; in some shops' emails that may be a picture of the goods. A photo is taken once: delete it, and it stays deleted
+
 ## 0.16.0 — Photos with a package
 - A package's page has a new part, "Photos". Keep the courier's photo of the delivery, a receipt or the label with the package it belongs to: tap "Add photo" and choose one or several pictures from the phone (a screenshot works too)
 - Tap a photo to see it large. "Back" closes it and stays on the package. A photo can be deleted there

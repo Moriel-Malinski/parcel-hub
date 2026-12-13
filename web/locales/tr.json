@@ -125,6 +125,8 @@
   "app_password": "Uygulama şifresi",
   "scan_days": "Geriye dönük (gün)",
   "auto_scan": "Gmail'i her saat kontrol et",
+  "gmail_photos": "Mağazanın e-postasındaki teslimat fotoğrafını sakla",
+  "gmail_photos_hint": "Bir mağazanın \"teslim edildi\" e-postasında kargonun fotoğrafı varsa ParcelHub onu mağazanın kendi sunucusundan yükler ve kargoyla birlikte saklar. Yüklemek, mağazanın sunucusuna e-postanın okunduğunu ve sunucunun adresini bildirir.",
   "test": "Test et",
   "scan_now": "Gmail'i şimdi tara",
   "scanning": "Taranıyor…",

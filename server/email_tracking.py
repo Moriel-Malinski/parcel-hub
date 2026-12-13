@@ -184,9 +184,16 @@ def own_read(text: str | None) -> bool:
 
 def _email_steps(pid: int | None = None) -> list[dict]:
     """The steps that emails made, with their subjects as they are compared."""
-    rows = db.query("SELECT package_id, description FROM events WHERE description LIKE '✉ %' AND carrier LIKE 'Email%'"
+    rows = db.query("SELECT package_id, time, description FROM events WHERE description LIKE '✉ %' AND carrier LIKE 'Email%'"
                     + (" AND package_id = ?" if pid is not None else ""), (pid,) if pid is not None else ())
-    return [{"package_id": r["package_id"], "subject": _subject(r["description"][2:])} for r in rows]
+    return [{"package_id": r["package_id"], "time": r["time"], "subject": _subject(r["description"][2:])} for r in rows]
+
+
+def where_it_stands(subject: str | None, when: str | None = None) -> set[int]:
+    """The packages on which an email with this subject is a step. With `when`, the time the email was sent:
+    the packages on which this very email is a step. Two orders of one shop get emails with the same subject."""
+    said = _subject(subject)
+    return {e["package_id"] for e in _email_steps() if e["subject"] == said and (when is None or e["time"] == when)} if said else set()
 
 
 def stands(pid: int, text: str | None) -> bool:
@@ -217,7 +224,7 @@ def drop_copies(subject: str | None, own: bool = False) -> int:
     said = _subject(subject)
     if not said:
         return 0
-    where = None if own else {e["package_id"] for e in _email_steps() if e["subject"] == said}
+    where = None if own else where_it_stands(subject)
     gone: dict[int, int] = {}
     for e in db.query("SELECT id, package_id, description, carrier FROM events WHERE description LIKE '💬 %'"):
         if where is not None and e["package_id"] not in where:

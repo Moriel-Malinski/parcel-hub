@@ -66,7 +66,15 @@ A message that asks for money for a parcel is also the most common parcel scam. 
 
 The reader keeps pictures with a package: the courier's photo of the delivery, a receipt, the label (`server/photos.py`, `drawPhotos()` in `web/app.js`). Keep these:
 
-- The reader adds them. ParcelHub never fetches a picture, or anything else, from a link in a message or an email. It is the same rule as for payments: a link in a message is how scams reach people, and a server that opens whatever address a message holds can be sent anywhere. A courier's page may also forbid robots to read it. If it should ever be done, then only for addresses that were checked one by one, as `PAYEES` are.
+- The reader adds them. Nothing is fetched from what a text message says: no link in it is opened and no page behind a link is read. It is the same rule as for payments: a link in a message is how scams reach people, and a server that opens whatever address a message holds can be sent anywhere. A courier's page may also forbid robots to read it.
+- One exception, off until the reader turns it on (`gmail_photos`): the photo that a shop's "delivered" email shows (`server/mailphotos.py`). An email's pictures are meant to be loaded by whatever reads the email, and ParcelHub reads the mailbox. Keep every one of its limits:
+  - A JPEG only, by its address and by its first bytes, and not a few bytes (a tracking dot, an icon). Two from one email at most.
+  - Only for an email that reads "delivered" and is a step of a package that was followed here before that email came (`followed_before`). A made-up delivery notice is one email about a parcel nobody followed.
+  - Only from an address under the sender's own domain (`site_of`), over https, without cookies, never another site's server. A redirect only inside that site.
+  - Never to an address that is not public: this computer, a home network, a VPN. The name is looked up once and the connection goes to the very address that was checked (`_addresses`, `_load`), with the certificate still judged by the name. Never through a proxy, and never with the library's own way of following a name: its owner can answer differently the second time.
+  - To the package of that very email (`where_it_stands(subject, when)`: two orders get emails with the same subject), and once (`mail_photos_taken`): a photo the reader deleted does not come back. Never for the reader's own emails.
+  - The log names the server, never the picture's address: the address is signed, and whoever holds it can load the photo.
+  - Loading a picture tells the sender's server that the email was read and where the server is, which is why it is the reader's choice. Say so wherever the option is described.
 - What a file is, is told by its first bytes (`photos.kind_of`), never by the name or the type its sender gives. JPEG, PNG and WebP are kept. An SVG is not: it can run a script when it is opened.
 - A picture is a file in `data/photos` under a name made up here. Nothing of the name it came with is used, and a name of another shape is never opened (`photos._NAME`).
 - Only the signed-in reader reaches a picture, and only through its own package. The helper's key does not. A picture is served with `nosniff`, a sandbox policy and `private, no-cache`: the browser may keep it, but asks each time whether it may still show it.
