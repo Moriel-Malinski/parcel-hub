@@ -51,6 +51,67 @@ def test_handed_to_a_carrier_is_on_the_way_and_not_delivered():
     assert read("החבילה לא נמסרה") == S.EXCEPTION
 
 
+def test_going_out_for_delivery_in_the_present_tense_and_delivered_to_you():
+    read = lambda text: email_tracking.classify("", text)
+    # A shop writes "your order is going out for delivery" in the present tense. The past was known, the present was not.
+    for said in ("ההזמנה מ-Lamp House יוצאת למסירה היום (LH-7391-0092)", "הפריטים ארוזים והחבילה יוצאת לחלוקה", "המשלוח יוצא למסירה"):
+        assert read(said) == S.OUT_FOR_DELIVERY, said
+        assert email_tracking.classify(said, "") == S.OUT_FOR_DELIVERY, said        # as an email's subject, too
+    assert read("ההזמנה יצאה למסירה") == S.OUT_FOR_DELIVERY                         # the past, as before
+    assert read("הפריט יוצא למשלוח מהמחסן") == S.IN_TRANSIT and read("ההזמנה יצאה למשלוח") == S.IN_TRANSIT
+    # A subject that says "for delivery" and a first line that says "for shipping": the nearer stage is the news.
+    assert email_tracking.classify("עדכון: ההזמנה יוצאת למסירה", "שלום דנה, הפריט יוצא למשלוח אליך.") == S.OUT_FOR_DELIVERY
+    # After "when" the present tense is a promise for later, not news.
+    assert read("נעדכן אותך כשהחבילה יוצאת למסירה") is None
+    assert read("הזמנה 73910092 התקבלה ואושרה. נעדכן אותך כשהחבילה יוצאת למסירה") == S.PENDING
+
+    # "Your parcel was delivered", as it is written to a buyer.
+    for said in ("החבילה שלך נמסרה", "ההזמנה שלכם נמסרה", "הזמנת Lamp-House שלך נמסרה (LH-7391-0092)",
+                 "הזמנת ה-Lamp שלך נמסרה", "החבילה נמסרה", "החבילה שלך נמסרה לשכן בדירה 4"):
+        assert read(said) == S.DELIVERED, said
+    assert read("החבילה שלך נמסרה לשליח") == S.IN_TRANSIT          # handed to the courier
+    # Left at a pickup place, it waits there. It is not in the buyer's hands, and the tracking must not end.
+    for said in ("החבילה שלך נמסרה ללוקר 12 ברחוב הדקל", "החבילה נמסרה לנקודת האיסוף", "ההזמנה שלך נמסרה לסניף הדואר"):
+        assert read(said) == S.READY_FOR_PICKUP, said
+        assert email_tracking._update_status(said) == S.READY_FOR_PICKUP, said      # as a line in a list of updates
+    assert read("החבילה שלך נמסרת היום") is None                    # is being handed over: not yet
+    assert read("החבילה שלך לא נמסרה") == S.EXCEPTION
+
+
+def test_a_tracking_site_that_knows_nothing_does_not_undo_what_was_told():
+    from server import inbox
+    from server.providers.base import TrackResult
+    pkg, _ = tracker.add_package("LP00700000003093", title="Lamp")
+    pid = pkg["id"]
+    now = lambda: db.one("SELECT * FROM packages WHERE id = ?", (pid,))
+    asked = lambda: tracker._apply(now(), TrackResult(status=S.NOT_FOUND), "a made-up site")       # "no information about this number"
+    email_tracking.handle_email(subject="ההזמנה נשלחה אליך", text="ההזמנה נשלחה אליך\nמספר מעקב LP00700000003093",
+                                when="2026-12-08T09:00:00+00:00", store="Lamp House", package_ids=[pid])
+    asked()
+    assert now()["status"] == S.IN_TRANSIT
+
+    # A message with no words that are known becomes the newest step. It has no status of its own.
+    said = inbox.handle(source="sms", app=None, sender="LampPost", text="שלום, השליח של חבילה LP00700000003093 יתקשר לתאם איתך",
+                        when="2026-12-12T08:00:00+00:00")
+    assert said["result"] == "step" and tracker.get_package(pid)["events"][0]["status"] is None
+    with db.tx() as c:
+        c.execute("UPDATE packages SET unseen_change = 0 WHERE id = ?", (pid,))
+    asked()
+    assert now()["status"] == S.IN_TRANSIT          # it fell back to "no information yet" here
+    assert now()["unseen_change"] == 0              # and nothing changed, so the card is not marked as new
+
+    # A package that an earlier version left at "no information yet" is put right the next time it is looked at.
+    with db.tx() as c:
+        c.execute("UPDATE packages SET status = ? WHERE id = ?", (S.NOT_FOUND, pid))
+    asked()
+    assert now()["status"] == S.IN_TRANSIT
+
+    # A package nobody has told of, and a site that knows nothing: "no information yet", as before.
+    other, _ = tracker.add_package("LP00700000003094", title="Lamp")
+    tracker._apply(db.one("SELECT * FROM packages WHERE id = ?", (other["id"],)), TrackResult(status=S.NOT_FOUND), "a made-up site")
+    assert db.one("SELECT status FROM packages WHERE id = ?", (other["id"],))["status"] == S.NOT_FOUND
+
+
 def test_journey_from_emails_same_scan():
     scan(CONFIRM, SHIPPED, AD, FOOD)
     p = db.one("SELECT * FROM packages WHERE tracking_number = 'TMU123456789'")

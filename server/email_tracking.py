@@ -36,13 +36,19 @@ NOT_RELEASED = re.compile(
 RULES: list[tuple[str, re.Pattern]] = [
     (S.DELIVERED, re.compile(
         r"\b(?:has been delivered|was delivered|delivered successfully|your (?:order|package|parcel) (?:was|has been) delivered|"
-        r"picked up by you|collected)\b|נמסר(?:ה)?\s+(?:בהצלחה|לך)|החבילה נמסרה|ההזמנה נמסרה|נאספה בהצלחה|נמסר ליעדו", re.I)),
+        r"picked up by you|collected)\b|נמסר(?:ה)?\s+(?:בהצלחה|לך)|"
+        # "החבילה נמסרה", and as shops write it to a buyer: "החבילה שלך נמסרה", "הזמנת Lamp שלך נמסרה".
+        # Not "נמסרת" (is being handed over).
+        r"(?:(?:החבילה|ההזמנה)(?: של(?:ך|כם))? נמסרה|הזמנת\s+(?:ה[-\s]?)?\S+\s+שלך\s+נמסרה)(?![א-ת])|"
+        r"נאספה בהצלחה|נמסר ליעדו", re.I)),
     (S.READY_FOR_PICKUP, re.compile(
         r"\b(?:ready for (?:pick ?up|collection)|available for pick ?up|waiting for you at|arrived at (?:the )?(?:pick ?up|parcel) (?:point|locker|shop))\b|"
-        r"ממתינה? לאיסוף|מוכנה? לאיסוף|הגיעה? לנקודת (?:ה)?איסוף|הגיעה? ללוקר|ממתינה? לך ב(?:לוקר|נקודת)", re.I)),
+        r"ממתינה? לאיסוף|מוכנה? לאיסוף|הגיעה? לנקודת (?:ה)?איסוף|הגיעה? ללוקר|ממתינה? לך ב(?:לוקר|נקודת)|"
+        r"נמסר(?:ה)? ל(?:לוקר|נקודת|סניף|תא\b)", re.I)),
     (S.OUT_FOR_DELIVERY, re.compile(
         r"\b(?:out for delivery|on (?:its|the) way to you today|with (?:the|our) courier|arriving today)\b|"
-        r"יצא(?:ה)? למסירה|יצא(?:ה)? לחלוקה|השליח בדרך|בדרך אליך היום|תגיע היום", re.I)),
+        # Past and present: "יצאה למסירה" (went out), "יוצאת למסירה" (is going out).
+        r"יצא(?:ה)? למסירה|יצא(?:ה)? לחלוקה|יוצא(?:ת)? ל(?:מסירה|חלוקה)|השליח בדרך|בדרך אליך היום|תגיע היום", re.I)),
     (S.EXCEPTION, re.compile(
         r"\b(?:delivery (?:attempt )?failed|failed delivery|unable to deliver|could not be delivered|returned to sender|delivery exception)\b|"
         r"לא נמסר(?:ה)?|ניסיון מסירה|מסירה נכשלה|הוחזר(?:ה)? לשולח", re.I)),
@@ -53,6 +59,7 @@ RULES: list[tuple[str, re.Pattern]] = [
         r"\b(?:arrived in (?:your country|israel)|has arrived in|in transit|on (?:its|the) way|has shipped|was shipped|"
         r"has been shipped|shipped|dispatched|collected by (?:the |a |our )?(?:courier|carrier|(?:delivery|shipping|courier) company))\b|"
         r"הגיע(?:ה)? (?:לישראל|לארץ)|נשלח(?:ה)?|בדרך אליך|בדרכ[וה] אליך|יצא(?:ה)? מהמחסן|במשלוח|נקלט(?:ה)? (?:אצלנו|במרכז|במחסן)|"
+        r"יצא(?:ה)? למשלוח|יוצא(?:ת)? למשלוח|"
         r"נמסר(?:ה)? ל(?:ידי )?(?:חברת|(?:ה)?שליח|(?:ה)?מוביל|(?:ה)?דואר|הפצה|משלוח)", re.I)),
     (S.PENDING, orders.CONFIRMED),      # the shop got the order: orders.py has the wording, language by language
 ]
@@ -65,31 +72,37 @@ _BY_MAIL = re.compile(r"^[הו]?\s(?:(?:אליך|אלייך|לך|אליכם|לכ
 # that has just set out. The same in English: "collected" by the buyer, or "collected by the courier".
 _TO_A_CARRIER = re.compile(r"^\s+(?:ל(?:ידי\s+)?(?:חברת|(?:ה)?שליח|(?:ה)?מוביל|(?:ה)?דואר|הפצה|משלוח)|"
                            r"by\s+(?:the\s+|a\s+|our\s+)?(?:courier|carrier|(?:delivery|shipping|courier)\s+company))", re.I)
+# And a parcel that was left at a pickup place waits there: "החבילה שלך נמסרה ללוקר", "נמסרה לנקודת האיסוף".
+_TO_A_PICKUP = re.compile(r"^\s+ל(?:לוקר|נקודת|סניף|תא\b)")
 # And "במשלוח" says that a parcel is on its way ("ההזמנה שלך במשלוח"), but it also names a way of getting an order:
 # "במשלוח או באיסוף עצמי", "מועד האספקה במשלוח עד הבית". A way of getting it is not news of the parcel.
 _A_WAY = re.compile(r"^\s*(?:לבית|עד הבית)?\s*(?:או|/)\s*(?:ב|ל)?(?:איסוף|אסיפה)")
 _OF_SUPPLY = re.compile(r"אספק[הת][^.!?\n]{0,30}$")
 
 
+# "We'll tell you when it has shipped" is a promise, not news: after a confirmation it changes nothing. So is the
+# Hebrew future: "הודעה תישלח אליך כשההזמנה תצא", "עדכון יישלח בקרוב" (will be sent), "נעדכן", "נודיע".
+_PROMISED = re.compile(r"(?:\b(?:when|once|as soon as|after|until|will|we['’]ll)\b|כש|ברגע ש|כאשר|לאחר ש|אחרי ש|נעדכן|נודיע|תעודכנ?ו?|"
+                       r"יי?שלחו?|תי?שלחו?)[^.!?\n]{0,50}$", re.I)
+
+
 def _says(rx: re.Pattern, text: str) -> re.Match | None:
     """Where a rule's wording stands in a text, leaving out "sent" when what was sent is a paper, by email,
-    "by delivery" when it names the way an order will be handed over, and "delivered" when it was to a carrier."""
+    "by delivery" when it names the way an order will be handed over, "delivered" when it was to a carrier or
+    to a pickup place, and "is going out" when it is promised for later."""
     for found in rx.finditer(text):
         word, before, after = found.group(0), text[:found.start()], text[found.end():found.end() + 40]
-        if word.lower().endswith(("נמסר", "נמסרה", "collected")) and _TO_A_CARRIER.search(after):
+        if word.lower().endswith(("נמסר", "נמסרה", "collected")) and (_TO_A_CARRIER.search(after) or _TO_A_PICKUP.search(after)):
             continue
         if word.startswith("נשלח") and (_A_PAPER.search(before) or _BY_MAIL.search(after)):
             continue
         if word == "במשלוח" and (_A_WAY.search(after) or _OF_SUPPLY.search(before)):
             continue
+        if word.startswith("יוצא") and _PROMISED.search(before[-60:]):
+            continue        # "נעדכן אותך כשהחבילה יוצאת למסירה": the present tense after "when" is a promise
         return found
     return None
 
-
-# "We'll tell you when it has shipped" is a promise, not news: after a confirmation it changes nothing. So is the
-# Hebrew future: "הודעה תישלח אליך כשההזמנה תצא", "עדכון יישלח בקרוב" (will be sent), "נעדכן", "נודיע".
-_PROMISED = re.compile(r"(?:\b(?:when|once|as soon as|after|until|will|we['’]ll)\b|כש|ברגע ש|כאשר|לאחר ש|אחרי ש|נעדכן|נודיע|תעודכנ?ו?|"
-                       r"יי?שלחו?|תי?שלחו?)[^.!?\n]{0,50}$", re.I)
 
 # Marketing mail mentions "free shipping" etc.; skip anything that looks like an ad.
 AD_RE = re.compile(r"^\s*(?:פרסומת|advertisement|\[ad\])|\b(?:sale|% off|coupon|deal of the day)\b|קופון|מבצע", re.I)
@@ -215,19 +228,33 @@ def drop_copies(subject: str | None, own: bool = False) -> int:
     return sum(gone.values())
 
 
+REREAD_DAYS = 30        # as far back as the mailbox is read again
+
+
 def reread_messages() -> int:
     """After an update that reads words differently: the steps that messages made are read again, as far as
-    that is safe. A message's words are kept, so this needs no mailbox. One correction is made: a step that was
-    taken for "on the way" by words that are still in it, and that the rules now read as the shop's confirmation
-    of the order. Returns how many steps changed."""
+    that is safe. A message's words are kept, so this needs no mailbox. Two corrections are made:
+    - a step that was taken for "on the way" by words that are still in it, and that the rules now read as the
+      shop's confirmation of the order ("an update will be sent to you");
+    - a step of the last days that said nothing, and that the rules now read as news ("is going out for
+      delivery"). Not one whose link imitates an official site: that one moves no status (inbox.handle).
+    Returns how many packages changed."""
     way = [rx for status, rx in RULES if status == S.IN_TRANSIT][-1]
+    since = (datetime.now(timezone.utc) - timedelta(days=REREAD_DAYS)).isoformat()
     changed: set[int] = set()
-    for e in db.query("SELECT id, package_id, description FROM events WHERE description LIKE '💬 %' AND status = ?", (S.IN_TRANSIT,)):
+    for e in db.query("SELECT e.id, e.package_id, e.description, e.status, p.dest_country FROM events e "
+                      "JOIN packages p ON p.id = e.package_id WHERE e.description LIKE '💬 %' "
+                      "AND (e.status = ? OR (e.status IS NULL AND e.time >= ?))", (S.IN_TRANSIT, since)):
         text = _UNSEEN.sub("", e["description"][2:])
-        if way.search(text) and classify("", text) == S.PENDING:
-            with db.tx() as c:
-                c.execute("UPDATE events SET status = ? WHERE id = ?", (S.PENDING, e["id"]))
-            changed.add(e["package_id"])
+        reads = classify("", text)
+        if e["status"] == S.IN_TRANSIT:
+            if not (way.search(text) and reads == S.PENDING):
+                continue
+        elif reads in (None, S.PENDING) or payments.is_imitation(text, settings.homes(e["dest_country"])):
+            continue
+        with db.tx() as c:
+            c.execute("UPDATE events SET status = ? WHERE id = ?", (reads, e["id"]))
+        changed.add(e["package_id"])
     for pid in changed:
         _restate(pid)
     return len(changed)
@@ -276,7 +303,7 @@ def _update_status(line: str) -> str:
     if NOT_SHIPPED_YET.search(line):
         return S.INFO_RECEIVED
     for status, rx in RULES:
-        if status != S.PENDING and rx.search(line):
+        if status != S.PENDING and _says(rx, line):
             return status
     return S.IN_TRANSIT
 
@@ -397,12 +424,19 @@ def recompute(pkg_id: int) -> None:
                 "ORDER BY time DESC, id DESC LIMIT 1", (pkg_id,))
     if not ev:
         return
-    status = pkg["status"]
+    status, since = pkg["status"], ev["time"]
     if ev["status"] and ev["status"] != S.PENDING:
         status = ev["status"]
+    elif status in S.NOTHING_KNOWN:
+        # The newest step says nothing, and the package says nothing either: a tracking site was asked and has no
+        # information about this number. That does not undo what an email or a message told before.
+        told = db.one("SELECT time, status FROM events WHERE package_id = ? AND time IS NOT NULL AND status IS NOT NULL "
+                      "AND status NOT IN (?, ?) ORDER BY time DESC, id DESC LIMIT 1", (pkg_id, *S.NOTHING_KNOWN))
+        if told:
+            status, since = told["status"], told["time"]
     if pkg["status"] == S.DELIVERED:
         status = S.DELIVERED  # never go back from delivered
-    delivered_at = pkg["delivered_at"] or (ev["time"] if status == S.DELIVERED else None)
+    delivered_at = pkg["delivered_at"] or (since if status == S.DELIVERED else None)
     changed = status != pkg["status"] or ev["time"] != pkg["last_event_time"]
     with db.tx() as c:
         c.execute("""UPDATE packages SET status=?, last_event=?, last_location=?, last_event_time=?, delivered_at=?,
