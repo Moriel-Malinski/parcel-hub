@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, db, gmail, inbox, netinfo, payments, settings, tracker, updater
+from . import __version__, db, gmail, inbox, netinfo, payments, photos, settings, tracker, updater
 from .detect import find_tracking_numbers
 from . import carriers as carrier_registry
 from .providers import get_provider
@@ -131,7 +131,7 @@ async def auth_guard(request: Request, call_next):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"
     if path.startswith("/api/"):
-        resp.headers["Cache-Control"] = "no-store"
+        resp.headers.setdefault("Cache-Control", "no-store")     # a picture says for itself how it may be kept
     return resp
 
 
@@ -276,6 +276,53 @@ def patch(pid: int, body: PackagePatch):
 def delete(pid: int):
     tracker.delete_package(pid)
     return {"ok": True}
+
+
+# ---------------- pictures of a package ----------------
+
+@app.post("/api/packages/{pid}/photos")
+async def add_photo(pid: int, request: Request):
+    """Keeps a picture with a package. The body is the picture itself: JPEG, PNG or WebP (photos.py)."""
+    if not db.one("SELECT 1 AS x FROM packages WHERE id = ?", (pid,)):
+        raise HTTPException(404, "Not found")
+    data = bytearray()
+    async for chunk in request.stream():        # read with a limit: a length that the sender states proves nothing
+        data += chunk
+        if len(data) > photos.MAX_BYTES:
+            raise HTTPException(413, "The picture is too large")
+    try:
+        photo = photos.add(pid, bytes(data))
+    except photos.NotAPicture:
+        raise HTTPException(415, "Not a picture ParcelHub keeps (JPEG, PNG or WebP)")
+    except photos.TooMany:
+        raise HTTPException(409, f"A package keeps up to {photos.MAX_EACH} pictures")
+    return {"photo": photo, "photos": photos.list_of(pid)}
+
+
+@app.get("/api/packages/{pid}/photos/{photo_id}")
+def get_photo(pid: int, photo_id: int, request: Request):
+    got = photos.read(pid, photo_id)
+    if not got:
+        raise HTTPException(404, "Not found")
+    data, mime, tag = got
+    headers = {
+        # The browser may keep it, but asks each time whether it may show it: after signing out it may not.
+        "Cache-Control": "private, no-cache",
+        "ETag": tag,
+        "Content-Disposition": "inline",
+        # Opened by itself it is a picture and nothing else.
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+    }
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers=headers)
+    return Response(content=data, media_type=mime, headers=headers)
+
+
+@app.delete("/api/packages/{pid}/photos/{photo_id}")
+def delete_photo(pid: int, photo_id: int):
+    if not photos.delete(pid, photo_id):
+        raise HTTPException(404, "Not found")
+    return {"photos": photos.list_of(pid)}
 
 
 class PaidIn(BaseModel):

@@ -1100,6 +1100,116 @@
       </ol>`;
   }
 
+  // ---------- photos of a package ----------
+  // The reader keeps pictures with a package: the courier's photo of the delivery, a receipt, the label. He adds
+  // them himself. ParcelHub never takes a picture from a link in a message (server/photos.py says why).
+  const PHOTO_SIDE = 2000;      // the longest side of a picture as it is sent, in pixels
+
+  // A phone's photo is several megabytes and carries where it was taken. Before it is sent it is drawn smaller and
+  // saved again as a JPEG: a few hundred kilobytes, with none of the camera's notes. A kind that this browser
+  // cannot draw is sent as it is, and the server decides whether it keeps it.
+  async function shrink(file) {
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const k = Math.min(1, PHOTO_SIDE / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(bmp.width * k));
+      c.height = Math.max(1, Math.round(bmp.height * k));
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff";       // a see-through picture gets a white ground, as paper has
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(bmp, 0, 0, c.width, c.height);
+      if (bmp.close) bmp.close();
+      const blob = await new Promise((done) => c.toBlob(done, "image/jpeg", 0.86));
+      if (blob) return blob;
+    } catch { /* not a picture this browser draws */ }
+    return file;
+  }
+
+  // Sends one picture. Returns the package's pictures as they are now, or null when it was not kept.
+  async function sendPhoto(id, file) {
+    let res;
+    try {
+      const body = await shrink(file);
+      res = await fetch(`/api/packages/${id}/photos`, {
+        method: "POST", body, credentials: "same-origin",
+        headers: { "Content-Type": body.type || "application/octet-stream" },
+      });
+    } catch { toast(T("unreachable_title")); return null; }
+    if (res.status === 401) { route("#/login"); return null; }
+    if (!res.ok) { toast(T(res.status === 413 ? "photo_big" : res.status === 409 ? "photo_many" : "photo_bad")); return null; }
+    try { return (await res.json()).photos; } catch { return null; }
+  }
+
+  function drawPhotos(p) {
+    const box = document.getElementById("photosBox");
+    if (!box) return;
+    const list = p.photos || [];
+    const src = (ph) => `/api/packages/${Number(p.id)}/photos/${Number(ph.id)}`;
+    box.innerHTML = `
+      <div class="photos-head">
+        <h3>${esc(T("photos"))}</h3>
+        <button class="btn small" id="photoAdd">+ ${esc(T("photo_add"))}</button>
+      </div>
+      ${list.length ? `<div class="photos">${list.map((ph, i) => `
+        <button class="photo" data-photo="${Number(ph.id)}" aria-label="${esc(T("photos"))} ${i + 1}"><img src="${src(ph)}" alt="" loading="lazy" decoding="async"></button>`).join("")}
+      </div>` : `<p class="muted small photos-hint">${esc(T("photos_hint"))}</p>`}
+      <input type="file" id="photoFile" accept="image/*" multiple hidden>`;
+    const file = box.querySelector("#photoFile"), add = box.querySelector("#photoAdd");
+    add.onclick = () => file.click();
+    file.onchange = async () => {
+      add.disabled = true;
+      for (const f of Array.from(file.files || [])) {
+        const now = await sendPhoto(p.id, f);
+        if (!now) break;
+        p.photos = now;
+      }
+      if (document.getElementById("photosBox") === box) drawPhotos(p);     // still on this package's page
+    };
+    box.querySelectorAll("[data-photo]").forEach((b) => (b.onclick = () => openPhoto(p, Number(b.dataset.photo))));
+  }
+
+  // One picture, as large as the screen lets it be. "Back" closes it and stays on the package's page: the open
+  // picture is a step of its own in the browser's history, taken out again when it is closed another way.
+  function openPhoto(p, photoId) {
+    const el = document.createElement("div");
+    el.className = "viewer";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-label", T("photos"));
+    el.innerHTML = `
+      <img src="/api/packages/${Number(p.id)}/photos/${photoId}" alt="">
+      <div class="viewer-bar">
+        <button class="btn danger" data-del>${esc(T("delete"))}</button>
+        <button class="btn" data-close>${esc(T("close"))}</button>
+      </div>`;
+    let shown = true, stepped = false;
+    const shut = () => {
+      if (!shown) return;
+      shown = false;
+      el.remove();
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("popstate", shut);
+      window.removeEventListener("hashchange", shut);
+    };
+    const close = () => { if (stepped && shown) history.back(); else shut(); };     // "back" comes round to shut()
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    el.onclick = (e) => { if (e.target === el || e.target.closest("[data-close]")) close(); };
+    el.querySelector("[data-del]").onclick = async () => {
+      if (!confirm(T("photo_delete_q"))) return;
+      try { p.photos = (await api(`/api/packages/${p.id}/photos/${photoId}`, { method: "DELETE" })).photos; }
+      catch (err) { toast(err.message); return; }
+      close();
+      drawPhotos(p);
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(el);
+    try { history.pushState({ photo: photoId }, ""); stepped = true; } catch { /* no history here: the buttons close it */ }
+    window.addEventListener("popstate", shut);
+    window.addEventListener("hashchange", shut);
+    el.querySelector("[data-close]").focus();
+  }
+
   async function renderDetail(id) {
     state.vtPkg = id;  // so the card grows into this page, and shrinks back on return
     const { package: p } = await api(`/api/packages/${id}`);
@@ -1130,6 +1240,8 @@
         <section class="panel">
           ${journey(p)}
         </section>
+
+        <section class="panel" id="photosBox"></section>
 
         <section class="panel">
           <dl class="info">
@@ -1165,6 +1277,7 @@
     wireBack();
     wirePullToClose($app.querySelector(".wrap"));
     fitSteps();
+    drawPhotos(p);
 
     // Going to an official site to pay or to check: the number goes along in the clipboard, to be pasted there.
     $app.querySelectorAll("[data-official]").forEach((a) => a.addEventListener("click", () => {
