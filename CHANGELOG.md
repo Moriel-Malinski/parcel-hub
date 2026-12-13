@@ -3,6 +3,11 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.15.4 — A courier's "delivery done" is understood
+- A courier company's own system reports the end of a delivery in words of its own: "the courier reported the delivery as done" ("השליח דיווח על ביצוע המסירה", "השליחות בוצעה"). ParcelHub did not know them, so a package stayed "Out for delivery" after it had been handed over. They now read "Delivered", and "the delivery was not done" ("המסירה לא בוצעה") reads as a problem
+- Such a message gives the courier's own job number, which is not the parcel's number and is not taken for one. The message belongs to its package by its sender, as before: the sender has been telling about exactly one open package, or that package carries the sender's name as its shop or its carrier
+- After the update the messages of the last 30 days are read again. A message that said nothing and is news now is what its package says when no other news came after it, even if messages that say nothing did
+
 ## 0.15.3 — "Going out for delivery" is understood, and a tracking site that knows nothing changes nothing
 - A package fell back to "No information yet", with its progress line at the start, on the very day it went out for delivery. Two things came together. The shop wrote "your order is going out for delivery" in the present tense ("יוצאת למסירה"), and ParcelHub knew only the past ("יצאה למסירה"), so the message became a step that said nothing. Then a tracking site was asked about the number and knew nothing about it. Until then the newest email had always put the status right again; a newest step that says nothing did not
 - "Is going out for delivery" ("יוצאת למסירה", "יוצאת לחלוקה") now reads "Out for delivery", and "is going out for shipping" ("יוצאת למשלוח") reads "On the way". After "when" it stays a promise: "we will update you when the parcel goes out for delivery" moves nothing

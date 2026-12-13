@@ -78,6 +78,21 @@ def test_going_out_for_delivery_in_the_present_tense_and_delivered_to_you():
     assert read("החבילה שלך לא נמסרה") == S.EXCEPTION
 
 
+def test_a_courier_reports_that_the_delivery_was_done():
+    read = lambda text: email_tracking.classify("", text)
+    # A courier company's system writes of the job, not of the parcel: "the courier reported the delivery as done".
+    for said in ("לקוח יקר, השליח דיווח על ביצוע המסירה של חבילתך", "שליחה דיווחה ביצוע שליחות 7391009801 מ-Lamp House",
+                 "השליחות בוצעה. תודה שבחרת בנו", "המסירה בוצעה בהצלחה"):
+        assert read(said) == S.DELIVERED, said
+    for said in ("המסירה לא בוצעה: לא היה מענה בכתובת", "השליחות לא בוצעה"):
+        assert read(said) == S.EXCEPTION, said
+    # What will be, and what is only planned, is no news.
+    for said in ("נעדכן אותך עם ביצוע השליחות", "לאחר ביצוע המסירה יישלח אליך סקר קצר", "שליח יצור איתך קשר לתיאום השליחות",
+                 "השליח עדיין לא דיווח על ביצוע המסירה"):
+        assert read(said) is None, said
+    assert read("החבילה יוצאת למסירה, והשליח ידווח עם ביצוע המסירה") == S.OUT_FOR_DELIVERY
+
+
 def test_a_tracking_site_that_knows_nothing_does_not_undo_what_was_told():
     from server import inbox
     from server.providers.base import TrackResult

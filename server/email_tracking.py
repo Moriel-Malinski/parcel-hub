@@ -40,7 +40,10 @@ RULES: list[tuple[str, re.Pattern]] = [
         # "החבילה נמסרה", and as shops write it to a buyer: "החבילה שלך נמסרה", "הזמנת Lamp שלך נמסרה".
         # Not "נמסרת" (is being handed over).
         r"(?:(?:החבילה|ההזמנה)(?: של(?:ך|כם))? נמסרה|הזמנת\s+(?:ה[-\s]?)?\S+\s+שלך\s+נמסרה)(?![א-ת])|"
-        r"נאספה בהצלחה|נמסר ליעדו", re.I)),
+        r"נאספה בהצלחה|נמסר ליעדו|"
+        # As a courier's own system writes it: "השליח דיווח על ביצוע המסירה" (the courier reported the delivery
+        # as done), "השליחות בוצעה". Not "עם ביצוע השליחות" (once it is done), and not "לא בוצעה".
+        r"(?<!לא )דיווח(?:ה)? (?:על )?ביצוע (?:ה)?(?:שליחות|מסירה)|(?<!ניסיון )(?:שליחות|מסירה) בוצעה", re.I)),
     (S.READY_FOR_PICKUP, re.compile(
         r"\b(?:ready for (?:pick ?up|collection)|available for pick ?up|waiting for you at|arrived at (?:the )?(?:pick ?up|parcel) (?:point|locker|shop))\b|"
         r"ממתינה? לאיסוף|מוכנה? לאיסוף|הגיעה? לנקודת (?:ה)?איסוף|הגיעה? ללוקר|ממתינה? לך ב(?:לוקר|נקודת)|"
@@ -51,7 +54,7 @@ RULES: list[tuple[str, re.Pattern]] = [
         r"יצא(?:ה)? למסירה|יצא(?:ה)? לחלוקה|יוצא(?:ת)? ל(?:מסירה|חלוקה)|השליח בדרך|בדרך אליך היום|תגיע היום", re.I)),
     (S.EXCEPTION, re.compile(
         r"\b(?:delivery (?:attempt )?failed|failed delivery|unable to deliver|could not be delivered|returned to sender|delivery exception)\b|"
-        r"לא נמסר(?:ה)?|ניסיון מסירה|מסירה נכשלה|הוחזר(?:ה)? לשולח", re.I)),
+        r"לא נמסר(?:ה)?|ניסיון מסירה|מסירה נכשלה|הוחזר(?:ה)? לשולח|(?:שליחות|מסירה) לא בוצעה", re.I)),
     (S.CUSTOMS, NOT_RELEASED),
     (S.IN_TRANSIT, RELEASED),
     (S.CUSTOMS, re.compile(r"\b(?:customs|import duty|clearance)\b|מכס|שחרור מהמכס", re.I)),
@@ -242,6 +245,7 @@ def reread_messages() -> int:
     way = [rx for status, rx in RULES if status == S.IN_TRANSIT][-1]
     since = (datetime.now(timezone.utc) - timedelta(days=REREAD_DAYS)).isoformat()
     changed: set[int] = set()
+    news: set[int] = set()          # the steps that said nothing and are news now
     for e in db.query("SELECT e.id, e.package_id, e.description, e.status, p.dest_country FROM events e "
                       "JOIN packages p ON p.id = e.package_id WHERE e.description LIKE '💬 %' "
                       "AND (e.status = ? OR (e.status IS NULL AND e.time >= ?))", (S.IN_TRANSIT, since)):
@@ -252,10 +256,20 @@ def reread_messages() -> int:
                 continue
         elif reads in (None, S.PENDING) or payments.is_imitation(text, settings.homes(e["dest_country"])):
             continue
+        else:
+            news.add(e["id"])
         with db.tx() as c:
             c.execute("UPDATE events SET status = ? WHERE id = ?", (reads, e["id"]))
         changed.add(e["package_id"])
     for pid in changed:
+        # A step that is news now, with no news after it, is what the package says: had it been understood when
+        # it came, the package would have followed it. Steps that say nothing may have come since.
+        told = db.one("SELECT id, time, status FROM events WHERE package_id = ? AND time IS NOT NULL AND status IS NOT NULL "
+                      "AND status NOT IN (?, ?) ORDER BY time DESC, id DESC LIMIT 1", (pid, *S.NOTHING_KNOWN))
+        if told and told["id"] in news:
+            with db.tx() as c:
+                c.execute("UPDATE packages SET status = ?, delivered_at = COALESCE(delivered_at, ?) WHERE id = ? AND status != ?",
+                          (told["status"], told["time"] if told["status"] == S.DELIVERED else None, pid, S.DELIVERED))
         _restate(pid)
     return len(changed)
 

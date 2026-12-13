@@ -244,6 +244,50 @@ def test_a_message_that_said_nothing_is_read_again_after_an_update():
         settings.update({"country": ""})
 
 
+def test_a_message_that_is_news_now_counts_when_no_news_came_after_it():
+    from datetime import datetime, timedelta, timezone
+    start = datetime.now(timezone.utc)
+    at = lambda hours: (start - timedelta(hours=hours)).isoformat()
+
+    def told(number: str, steps: list[tuple[int, str, str | None]]) -> int:
+        """A package that is out for delivery, and then these steps: (hours ago, the message's words, how it was read)."""
+        pkg, _ = tracker.add_package(number, title="Lamp")
+        with db.tx() as c:
+            c.execute("INSERT INTO events(package_id, time, description, status, carrier) VALUES(?,?,?,?,?)",
+                      (pkg["id"], at(30), "✉ ההזמנה יצאה למסירה", S.OUT_FOR_DELIVERY, "Email · Lamp House"))
+            for hours, words, status in steps:
+                c.execute("INSERT INTO events(package_id, time, description, status, carrier) VALUES(?,?,?,?,?)",
+                          (pkg["id"], at(hours), "💬 " + words, status, "SMS · LampPost"))
+            c.execute("UPDATE packages SET status = ? WHERE id = ?", (S.OUT_FOR_DELIVERY, pkg["id"]))
+        return pkg["id"]
+
+    done = "לקוח יקר, השליח דיווח על ביצוע המסירה של חבילתך 7391009802"
+    thanks = "תודה שבחרת בנו. נשמח לשמוע איך היה השירות"
+    # The courier's report was read as nothing, and a message that says nothing came after it.
+    one = told("LP00700000003102", [(5, done, None), (4, thanks, None)])
+    # The same, but real news came after it: the parcel went back to the depot.
+    two = told("LP00700000003103", [(5, "המשלוח יוצא לחלוקה", None), (4, "ניסיון מסירה נכשל, החבילה חזרה למחסן", S.EXCEPTION)])
+    assert email_tracking.reread_messages() == 2
+
+    first = tracker.get_package(one)
+    assert first["status"] == S.DELIVERED and first["stage"] == phases.DELIVERED and first["delivered_at"] == at(5)
+    assert [e["status"] for e in first["events"]][:2] == [None, S.DELIVERED]
+    assert tracker.get_package(two)["status"] == S.EXCEPTION            # the later news stands
+    assert email_tracking.reread_messages() == 0
+
+
+def test_the_couriers_report_ends_the_journey_of_its_one_open_parcel():
+    pkg, _ = tracker.add_package("LP00700000003104", title="Lamp", store="Lamp House")
+    assert inbox.handle(source="sms", app=None, sender="DoorRunner", when=_now(),
+                        text="החבילה LP00700000003104 יוצאת למסירה היום")["result"] == "step"
+    assert tracker.get_package(pkg["id"])["status"] == S.OUT_FOR_DELIVERY
+    # The courier's own system names its job by its own number, which nobody here knows. It joins by its sender:
+    # this sender has told of one open package (inbox._same_sender).
+    said = inbox.handle(source="sms", app=None, sender="DoorRunner", when=_now(),
+                        text="לקוח יקר, השליח דיווח על ביצוע המסירה של שליחות 7391009803. למשוב: door-runner-example.co.il/f/Ab12")
+    assert said["result"] == "step" and tracker.get_package(pkg["id"])["status"] == S.DELIVERED
+
+
 def test_the_phone_makes_the_mailbox_be_read_once_for_a_burst(monkeypatch):
     read = []
     monkeypatch.setattr(gmail, "SOON", 0.05)
