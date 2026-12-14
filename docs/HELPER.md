@@ -80,6 +80,31 @@ While ParcelHub cannot be reached (you are away without Tailscale, or the comput
 
 *Settings → Messages from the phone* shows the latest messages that arrived and what was done with each.
 
+## Who is speaking
+
+An email is written by a shop's system. So is an SMS that a company sends under its own name ("CHEETAH"). ParcelHub takes both at their word.
+
+A chat is written by anybody: a courier's system, a shop's owner, a friend, a family group. So is an SMS from a plain phone number. People ask about a parcel, joke about it, guess where it is, and tell of their own parcels. So such a message is read twice: for what it says, and for how it says it. It is **a person talking** when it has one of these marks:
+
+- laughter ("חחח", "lol", "haha", a laughing face). A parcel, a lorry or a waving hand is no such mark: shops send those;
+- a question, in a short message that does not go on to say where to turn (a link, a phone number);
+- the words of a chat between people ("אחי", "וואלה", "bro");
+- a parcel of the writer's own, or having received or ordered something ("my order came", "קיבלתי");
+- a guess ("maybe", "I think", "נראה לי").
+
+What a person says about a parcel is shown, and it is not believed:
+
+| A person's message that… | What ParcelHub does |
+|---|---|
+| names one of your packages by its number | adds it as a step, marked 💬. The package's status does not move |
+| gives a tracking number in a shape that only tracking numbers have (`RR123456785IL`, `LP…`, `1Z…`) | adds that package, with no status. The tracking site says where it is |
+| gives a courier's own number, or confirms an order | nothing: those are digits and words that anybody types |
+| has no number | nothing. Having once talked about a parcel does not make the sender its courier |
+
+A courier who writes from his own phone is a person too, and his message is news: "the parcel is with me, I am on my way to you" has none of the marks. So "I" alone is no mark.
+
+This has a limit that no rule can lift: a plain sentence that is simply wrong ("your parcel was delivered", with the right number, and nothing else) reads exactly like a true one. The marks catch talk, jokes and questions. Other languages than Hebrew and English are read by laughter and questions only.
+
 ## Gmail on the phone
 
 If Gmail is connected to ParcelHub (*Settings → Gmail*), you do not need to tick the Gmail app in the helper: ParcelHub reads the emails themselves, whole, and knows who sent each one.

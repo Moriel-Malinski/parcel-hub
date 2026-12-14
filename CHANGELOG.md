@@ -3,6 +3,15 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.18.0 — Who is speaking: a notice, or a person talking
+- An email and a company's own SMS are written by a system. A chat (WhatsApp, Telegram) and an SMS from a plain phone number are written by anybody: a courier, a shop's owner, a friend, a family group. People joke about a parcel, ask about it and guess where it is. Until now such a message was believed like any other when it named a package
+- A message from a chat or a plain phone number is now also read for how it speaks. Laughter, a question, the words of a chat, a parcel of the writer's own and a guess are the marks of a person talking
+- What a person says is shown and not believed. Naming one of your packages by its number, it is a step in that journey, and the status does not move. It starts no order and no package under a courier's own number. With no number it does nothing, and having talked about a parcel does not make the sender its courier
+- A tracking number in a shape that only tracking numbers have still adds its package, even from a friend. The tracking site says where it is, not the message
+- A courier who writes from his own phone is believed as before: "I" is no mark of talk
+- After the update, a step of the last 30 days in which a person was talking, and which was believed, says nothing any more. A package that it marked as delivered stays delivered
+- What no rule can tell: a plain sentence that is simply wrong reads like a true one
+
 ## 0.17.1 — Orders that are not parcels
 - A message in a chat (WhatsApp, Telegram) adds an order only when it gives the order's number. "Your order was approved" with no number added an order from any chat that has a name, and in a chat that is said of a booking, a table and a ride as well. With the helper set to pass every message on, each of them reached ParcelHub. An SMS that a company sent under its own name still needs no number
 - A meal is no longer left as an order. A restaurant's own text message says only "order 1234 received", so it still adds the order. When the email of that order, or the phone's notification of it, comes from a name that says what is served (a food app, "Maya's Burgers", `mayasburgers@…`, "פיצה רומא"), the order is taken away again and its number is remembered, whichever of the two comes first

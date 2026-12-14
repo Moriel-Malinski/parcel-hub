@@ -16,9 +16,9 @@ import hashlib
 import re
 from datetime import datetime, timedelta, timezone
 
-from . import db, email_tracking, gmail, orders, payments, settings, tracker
+from . import db, email_tracking, gmail, orders, payments, settings, talk, tracker
 from . import statuses as S
-from .detect import COURIER, TRACKING, find_numbers, find_tracking_numbers, mentions
+from .detect import COURIER, TRACKING, find_numbers, find_tracking_numbers, is_strong, mentions
 
 MAX_TEXT = 2000
 KEEP_RECENT = 30
@@ -80,8 +80,10 @@ def _squeeze(name: str | None) -> str:
     return re.sub(r"[\W_]+", "", name or "").lower()
 
 
-def _same_sender(sender: str | None, label: str) -> list[dict]:
-    """The open packages this sender has been telling about.
+def _same_sender(sender: str | None, label: str, anybody: bool = False) -> list[dict]:
+    """The open packages this sender has been telling about. `anybody`: the sender is a chat or a plain phone
+    number, where a friend writes as well as a courier. Then only what it told as a notice counts: a friend who
+    once asked about a parcel by its number has not become that parcel's courier.
 
     Couriers give the number in their first message and often not in the next ("the courier is on his
     way"). Such a message belongs to the package this sender told about before, or to the package that
@@ -93,7 +95,8 @@ def _same_sender(sender: str | None, label: str) -> list[dict]:
     since = (datetime.now(timezone.utc) - timedelta(days=SAME_SENDER_DAYS)).isoformat()
     open_ = db.query("SELECT id, tracking_number, order_ref, title, store, carrier, dest_country, handle_only, created_at FROM packages "
                      "WHERE archived = 0 AND (status != ? OR COALESCE(delivered_at, '') >= ?)", (S.DELIVERED, since))
-    told = {e["package_id"] for e in db.query("SELECT DISTINCT package_id FROM events WHERE carrier = ?", (label,))}
+    told = {e["package_id"] for e in db.query("SELECT package_id, description FROM events WHERE carrier = ?", (label,))
+            if not (anybody and talk.talks((e["description"] or "")[2:]))}
     name = _squeeze(_store(sender))
     mine = []
     for p in open_:
@@ -212,7 +215,17 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
     if _is_double(text, datetime.now(timezone.utc)):
         return _remember(source, sender, text, when, "double", None)
 
-    status = email_tracking.classify("", text)
+    # Who is speaking? A company that sends an SMS under its own name, and the sender of an email, are taken at
+    # their word. A chat and a plain phone number are anybody: a courier's system, a shop's owner, a friend, a
+    # family group. With the marks of talk it is a person talking (talk.py). What a person says about a parcel is
+    # shown and not believed: it moves no status, starts no order and no parcel under a courier's own number, and
+    # does not become "the sender's next message". Two things stay. It is a step of a package that it names by
+    # its number. And a tracking number in a shape that only tracking numbers have still adds its package: the
+    # tracking site says the rest, not the message.
+    company = source == "sms" and bool(COMPANY_SENDER_RE.match((sender or "").strip()))
+    anybody = not company and not (source == "notification" and app in MAIL_APPS)
+    person = anybody and talk.talks(text)
+    status = None if person else email_tracking.classify("", text)
     found = orders.refs(text)          # the order numbers it gives; a short one counts only from the order's own shop
     shop = _store(sender)
     upper = text.upper()
@@ -246,15 +259,14 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
     junk = bool(LOGIN_CODE_RE.search(text))
     about_delivery = bool(status or asks or DELIVERY_RE.search(text))
     numbers = find_numbers(text)
-    number = next((n for n, how in numbers if how == TRACKING), None) if about_delivery else None
-    if not number and PARCEL_RE.search(text):       # the courier's own number, in a message that names a parcel
+    number = next((n for n, how in numbers if how == TRACKING and (not person or is_strong(n))), None) if about_delivery else None
+    if not number and not person and PARCEL_RE.search(text):   # the courier's own number, in a message that names a parcel
         number = next((n for n, how in numbers if how == COURIER), None)
     # The shop says it got an order, and it is not a meal, a ticket or an advertisement (orders.py).
     order = (status == S.PENDING and not asks and not scam and not junk and orders.is_confirmation("", text)
              and not AD_RE.search(text) and not orders.is_not_a_parcel(text, sender=sender))
-    company = source == "sms" and bool(COMPANY_SENDER_RE.match((sender or "").strip()))
     if not matched and not junk and (not asks or payments.only_official(text)):
-        theirs = _same_sender(sender, label)        # the open packages this sender has been telling about
+        theirs = _same_sender(sender, label, anybody)   # the open packages this sender has been telling about
         if number:
             try:
                 # The number of the parcel this sender told of before without one: that parcel gets it.
@@ -262,8 +274,9 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
                 unnumbered = [p for p in theirs if p["handle_only"] and p["created_at"] >= lately]
                 pkg = tracker.give_number(unnumbered[0]["id"], number) if len(unnumbered) == 1 else None
                 if pkg is None:
-                    pkg, created = tracker.add_package(number, store=shop, source="sms")
-                    if created and found and (orders.is_strong(found[0]) or shop):
+                    # A friend who passes a number on is not the parcel's shop: the package does not take his name.
+                    pkg, created = tracker.add_package(number, store=None if person else shop, source="sms")
+                    if created and found and not person and (orders.is_strong(found[0]) or shop):
                         tracker.set_order_ref(pkg["id"], found[0])
                 matched = [pkg]
             except ValueError:
@@ -275,7 +288,7 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
             # that the reader or the other side gave it, and "your order was approved" is said there of a table,
             # a ride and a booking just as well.
             matched, created = [tracker.add_unnumbered(shop, when, order_ref=found[0] if found else None)], True
-        elif about_delivery and not asks and not AD_RE.search(text):
+        elif about_delivery and not asks and not AD_RE.search(text) and not person:
             if len(theirs) == 1:                     # no number in it: the sender's next message about its one package
                 matched = theirs
             elif (not theirs and source == "sms" and status != S.DELIVERED
@@ -285,7 +298,7 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
     elif len(matched) == 1 and matched[0]["handle_only"] and number and not asks and not scam and not junk:
         # It names an order that is here without a parcel number, and gives the number: the order gets it.
         matched = [tracker.give_number(matched[0]["id"], number) or matched[0]]
-    if created and not status and not scam and not asks:
+    if created and not status and not scam and not asks and not person:
         status = S.IN_TRANSIT  # a courier that tells of a parcel has it, whatever words it chose
     if not matched and asks:  # kept aside: if that package is added later, the request joins it
         tracker.keep_request(when, text, label, status)
