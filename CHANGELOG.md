@@ -3,6 +3,13 @@
 ParcelHub reads this file to show "What's new" before you update. Newest first.
 Format: `## <version> — <title>` followed by `- ` bullet lines.
 
+## 0.17.1 — Orders that are not parcels
+- A message in a chat (WhatsApp, Telegram) adds an order only when it gives the order's number. "Your order was approved" with no number added an order from any chat that has a name, and in a chat that is said of a booking, a table and a ride as well. With the helper set to pass every message on, each of them reached ParcelHub. An SMS that a company sent under its own name still needs no number
+- A meal is no longer left as an order. A restaurant's own text message says only "order 1234 received", so it still adds the order. When the email of that order, or the phone's notification of it, comes from a name that says what is served (a food app, "Maya's Burgers", `mayasburgers@…`, "פיצה רומא"), the order is taken away again and its number is remembered, whichever of the two comes first
+- Only an order that is still as it began is taken away: "Ordered", no tracking number, no photo of yours. A word about food in a text takes nothing away, and neither does a chat's name
+- After the update, the orders that the older rules added and these would not are taken away by themselves, on the same condition. Emails and kept messages are read again once
+- A restaurant whose name says nothing of food still looks like a shop. Delete its order, and that order is not added again
+
 ## 0.17.0 — The delivery photo from a shop's email
 - Some shops show a photo of the delivered parcel in their "delivered" email. ParcelHub can now take that photo and keep it with the package, under "Photos". Turn it on in Settings, under Gmail: "Keep the delivery photo from a shop's email"
 - The photo is not inside the email. The email holds its address on the shop's file server, and whatever shows the email loads it from there. ParcelHub now does the same

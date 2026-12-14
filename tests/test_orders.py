@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 os.environ.setdefault("PARCELHUB_DATA", tempfile.mkdtemp())
 
-from server import db, email_tracking, gmail, inbox, orders, phases, settings, tracker  # noqa: E402
+from server import db, email_tracking, gmail, inbox, orders, phases, photos, settings, tracker  # noqa: E402
 from server import statuses as S  # noqa: E402
 
 START = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=3)
@@ -230,6 +230,127 @@ def test_a_meal_a_ticket_and_a_plan_are_orders_but_not_parcels():
     assert count() == before
     # An ordinary shop's confirmation with the same shapes does start an order.
     assert mail("Thank you for your order #73910061", "Your parcel will be packed today.", "MyShop")[1]
+
+
+def chat(app: str, sender: str, text: str) -> dict:
+    """A message of a chat app, or a notification of any app, as the phone passes it on."""
+    return inbox.handle(source="notification", app=app, sender=sender, text=text, when=_now())
+
+
+def here(pid: int) -> bool:
+    return bool(db.one("SELECT 1 AS x FROM packages WHERE id = ?", (pid,)))
+
+
+def test_a_chat_starts_an_order_only_by_the_orders_number():
+    """A chat goes by the name that the reader or the other side gave it. "Your order was approved" is said there
+    of a booking, a table and a ride as well, and a phone that passes every message on sends them all."""
+    before = count()
+    assert chat("com.whatsapp", "מועדון הדאייה", "הזמנתך אושרה, נתראה ביום חמישי בבוקר")["result"] == "ignored"
+    assert chat("org.telegram.messenger", "Glider Club", "Your order is confirmed. See you on Thursday!")["result"] == "ignored"
+    # The messages app's notification carries a name too: a contact's, as often as a company's.
+    assert chat("com.samsung.android.messaging", "READLAMP",
+                "ReadLamp: thanks for your purchase, Dana. We are packing your reading lamp now.")["result"] == "ignored"
+    assert count() == before
+    # With the order's number a chat starts the order, as before. And a company's own SMS needs none
+    # (test_an_order_with_no_number_needs_a_named_sender).
+    told = chat("com.whatsapp", "Lamp House", "הזמנתך 73910201 התקבלה. תודה שקנית אצלנו")
+    assert told["result"] == "added" and tracker.get_package(told["package_id"])["order_ref"] == "73910201" and count() == before + 1
+
+
+def test_a_name_that_says_what_is_served():
+    for name in ("Wolt", "Wolt <info@wolt.example>", "Maya's Burgers", "mayasburgers", "mayasburgers@shop-platform.example", "Burger Barn",
+                 "PIZZAROMA", "Roma Pizzeria", "פיצה רומא", "מסעדת הגן", "הבורגר של מאיה", "Sushi Corner", "Corner Bistro", "שווארמה הכיכר"):
+        assert orders.serves_meals(name), name
+    # Names that only look like food, and names that say nothing.
+    for name in ("Hamburger Sparkasse", "Freiburger Verkehr", "Pizzazz Boutique", "Sushil Kumar <sushil@mail.example>", 'חברה מפיצה בע"מ',
+                 "Lamp House", "GADGETS", "MAYAS", "0501234567", "", None):
+        assert not orders.serves_meals(name), name
+    assert orders.names_of("mayasburgers@shop-platform.co.il") == ["mayasburgers", "shop-platform"]     # the box is the shop
+    assert orders.names_of("Lamp House <orders@mail.lamp-house.co.uk>") == ["Lamp House", "lamp-house"]  # a box every shop has
+    assert orders.names_of("LAMPHOUSE") == ["LAMPHOUSE"] and orders.names_of(None) == []
+
+
+def test_a_meal_is_taken_away_when_its_sender_says_what_it_serves():
+    """A restaurant's own text message says "order 1234 received" and no more, so it starts an order. The email of the
+    same order, or the phone's notification of it, comes from a name that says what is served."""
+    before = count()
+    first = sms("MAYAS", "Maya's: order #8203 is confirmed, Dana. We are on it.")
+    assert first["result"] == "added" and count() == before + 1
+    # The email app's notification: the same number, and nothing about food in its words. Its sender says it.
+    note = chat("com.google.android.gm", "mayasburgers", "New order no. 8203. Maya's, 12 Garden Street. For delivery today, 19:00 - 19:30.")
+    assert note["result"] == "ignored" and not here(first["package_id"]) and count() == before
+    # What comes later about that order starts nothing.
+    assert sms("MAYAS", "Maya's: we got your order #8203, Dana. Thank you!")["result"] == "ignored" and count() == before
+
+    # The other way round: the email is read first, and the text message comes after it.
+    when = _now()
+    assert gmail.take("New order no. 8204", "New order no. 8204\nMaya's, 12 Garden Street. For delivery today, 19:00 - 19:30.",
+                      "mayasburgers@shop-platform.example", when, when[:10], "dana@mail-example.com") == ([], False, 0)
+    assert sms("MAYAS", "Maya's: order #8204 is confirmed, Dana. We are on it.")["result"] == "ignored" and count() == before
+
+    # And the email takes away what the text message started, when the phone passed no notification on.
+    third = sms("MAYAS", "Maya's: order #8205 is confirmed, Dana. We are on it.")
+    assert third["result"] == "added"
+    when = _now()
+    gmail.take("New order no. 8205", "New order no. 8205\nMaya's, 12 Garden Street.", "mayasburgers@shop-platform.example", when, when[:10],
+               "dana@mail-example.com")
+    assert not here(third["package_id"]) and count() == before
+
+
+def test_only_an_order_that_is_still_as_it_began_is_taken_away():
+    # Another shop's order with the same short number is not the restaurant's.
+    other = sms("LAMPSHOP", "Lamp Shop: order #8206 is confirmed, Dana. A text will follow once it leaves our shop.")
+    # An order that has gone on: news came, so it is no meal that was ordered a moment ago.
+    moved = sms("MAYASDELI", "Maya's Deli: order #8206 is confirmed, Dana. A text will follow.")
+    assert sms("MAYASDELI", "Maya's Deli: your order #8206 has shipped and is on its way")["result"] == "step"
+    # An order the reader put a photo into: it is his.
+    kept = sms("MAYASDELI", "Maya's Deli: order #8207 is confirmed, Dana. A text will follow.")
+    photos.add(kept["package_id"], b"\xff\xd8\xff\xe0" + b"a made-up picture " * 40)
+    assert chat("com.google.android.gm", "mayasdeli-burgers", "New order no. 8206 and no. 8207. Order #8206, order #8207.")["result"] != "added"
+    assert here(other["package_id"]) and here(moved["package_id"]) and here(kept["package_id"])
+    assert tracker.get_package(moved["package_id"])["status"] == S.IN_TRANSIT
+
+    # A word about food in a text takes nothing away: "your burger press" is a parcel.
+    press = sms("GRILLGEAR", "GrillGear: order #8208 is confirmed, Dana. A text will follow.")
+    assert sms("GRILLGEAR", "GrillGear: order #8208, your burger press, is being packed")["result"] in ("step", "double")
+    assert here(press["package_id"])
+    # A chat goes by any name, a person's too ("Dan Burger"): its name takes nothing away.
+    long_one = sms("QUICKBITE", "QuickBite: order 73910202 is confirmed, Dana. We are on it.")
+    assert long_one["result"] == "added"
+    assert chat("com.whatsapp", "Sushi Corner", "Is order 73910202 yours? It was left at my door")["result"] != "added"
+    assert here(long_one["package_id"])
+    # A long number is one order's alone: when a company that serves meals names it by SMS, it is that meal.
+    assert sms("SUSHICORNER", "Sushi Corner: order 73910202 is being prepared")["result"] == "ignored"
+    assert not here(long_one["package_id"])
+
+
+def test_what_the_older_rules_started_is_put_right_after_an_update():
+    def left_behind(store, label, text, order_ref=None, also=None):
+        """An order as version 0.17 started it, with the step of the message that started it."""
+        when = _now()
+        pkg = tracker.add_unnumbered(store, when, order_ref=order_ref)
+        inbox._add_event(pkg["id"], when, text, S.PENDING, label)
+        if also:
+            inbox._add_event(pkg["id"], _now(), also[1], None, also[0])
+        return pkg["id"]
+
+    booking = left_behind("מועדון הדאייה", "WhatsApp · מועדון הדאייה", "הזמנתך אושרה, נתראה ביום שישי בבוקר")
+    meal = left_behind("MAYAS", "SMS · MAYAS", "Maya's: order #8209 is confirmed, Dana.", order_ref="8209",
+                       also=("Gmail · mayasburgers", "New order no. 8209. Maya's, 12 Garden Street."))
+    # These stay: a company's own SMS, an order with its number from a chat, one that news came for, and one with a photo.
+    company = left_behind("LAMPLIGHT", "SMS · LAMPLIGHT", "Lamplight: thanks for your purchase, Dana.")
+    numbered = left_behind("Lamp House", "WhatsApp · Lamp House", "הזמנתך 73910203 התקבלה", order_ref="73910203")
+    moved = left_behind("Garden Shop", "WhatsApp · Garden Shop", "הזמנתך אושרה ותישלח מחר")
+    with db.tx() as c:
+        c.execute("UPDATE packages SET status = ? WHERE id = ?", (S.IN_TRANSIT, moved))
+    pictured = left_behind("Bike Barn", "WhatsApp · Bike Barn", "הזמנתך אושרה, תודה")
+    photos.add(pictured, b"\xff\xd8\xff\xe0" + b"a made-up picture " * 40)
+
+    assert tracker.forget_non_parcels() >= 2
+    assert not here(booking) and not here(meal)
+    assert here(company) and here(numbered) and here(moved) and here(pictured)
+    assert tracker.order_dismissed(["8209"], "MAYAS")          # the meal's number is remembered, like a deleted order's
+    assert tracker.forget_non_parcels() == 0
 
 
 def test_an_email_the_reader_sent_to_himself_is_not_a_shops():

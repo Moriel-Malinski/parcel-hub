@@ -8,8 +8,9 @@ it asks for money or looks like a scam (payments.py). So does a message about a 
 that gives the courier's own number ("משלוח מספר 123456789"): couriers that deliver
 inside a country often tell of a parcel by text message only. A shop's confirmation of an
 order ("your order 1234 was received") adds the order as a package with no parcel number
-yet (orders.py). A message with no number joins the one open package its sender has been
-telling about. Anything else is ignored.
+yet (orders.py): by the order's number, or with no number when it is a company's own SMS. A
+message with no number joins the one open package its sender has been telling about. Anything
+else is ignored.
 """
 import hashlib
 import re
@@ -40,6 +41,7 @@ SAME_SENDER_DAYS = 2        # a message may still come this long after its packa
 NUMBER_COMES_DAYS = 14      # a parcel told of without a number may get its number this long after
 # A parcel with no number at all is started only by a company's own SMS that says "parcel" plainly. A company
 # sends under a name in Latin letters; a person's message, a chat and a meal's "delivery" start nothing.
+# The same holds for an order with no order number: only a company's own SMS starts it.
 COMPANY_SENDER_RE = re.compile(r"^(?=(?:.*[A-Za-z]){3})[A-Za-z0-9 .&_\-]{3,11}$")
 NAMES_A_PARCEL_RE = re.compile(r"\b(?:parcel|package)\b|חביל|דבר(?:\s+ה)?דואר", re.I)
 
@@ -214,6 +216,12 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
     found = orders.refs(text)          # the order numbers it gives; a short one counts only from the order's own shop
     shop = _store(sender)
     upper = text.upper()
+    if found and orders.serves_meals(sender) and (source == "sms" or app in MAIL_APPS):
+        # Who serves meals tells of an order: it is a meal. The order that the restaurant's plain "order 1234
+        # received" started a moment ago is taken away, and the number is remembered (tracker.not_a_parcel).
+        # By a company's SMS and by an email's sender only. A chat goes by any name, a person's too, and a
+        # name must not be enough for a chat to take an order away.
+        tracker.not_a_parcel(found, [sender])
     matched = [p for p in db.query("SELECT id, tracking_number, order_ref, title, store, dest_country, handle_only FROM packages")
                if (not p["handle_only"] and mentions(upper, p["tracking_number"]))
                or orders.belongs(p["order_ref"], p["store"], found, shop)]
@@ -244,6 +252,7 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
     # The shop says it got an order, and it is not a meal, a ticket or an advertisement (orders.py).
     order = (status == S.PENDING and not asks and not scam and not junk and orders.is_confirmation("", text)
              and not AD_RE.search(text) and not orders.is_not_a_parcel(text, sender=sender))
+    company = source == "sms" and bool(COMPANY_SENDER_RE.match((sender or "").strip()))
     if not matched and not junk and (not asks or payments.only_official(text)):
         theirs = _same_sender(sender, label)        # the open packages this sender has been telling about
         if number:
@@ -259,9 +268,12 @@ def handle(*, source: str, app: str | None, sender: str | None, text: str, when:
                 matched = [pkg]
             except ValueError:
                 pass
-        elif order and (found or shop) and not tracker.order_dismissed(found, shop):
+        elif order and (found or company) and not tracker.order_dismissed(found, shop):
             # A new order: it becomes a package now, with no parcel number so far. It comes before "the sender's
             # one open package": a confirmation is a new order, not news of the last one.
+            # It needs the order's number. Without one, only a company's own SMS starts it: a chat goes by the name
+            # that the reader or the other side gave it, and "your order was approved" is said there of a table,
+            # a ride and a booking just as well.
             matched, created = [tracker.add_unnumbered(shop, when, order_ref=found[0] if found else None)], True
         elif about_delivery and not asks and not AD_RE.search(text):
             if len(theirs) == 1:                     # no number in it: the sender's next message about its one package

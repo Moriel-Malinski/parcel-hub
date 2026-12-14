@@ -13,23 +13,29 @@ ParcelHub used to need a tracking number to show a package, so a new order was n
 | What arrives | What ParcelHub does |
 |---|---|
 | An email that opens by confirming an order and gives its number: "Order #1234 confirmed", "Thank you for your order", "קבלה עבור הזמנתך מס' 1234", "Bestellbestätigung" | adds the order |
-| A text message from the phone ([the helper](HELPER.md)) that confirms an order, with the order's number or from a sender with a name: "הזמנתך 1234 התקבלה", "MyShop: your order #1234 is confirmed" | adds the order |
+| A message from the phone ([the helper](HELPER.md)) that confirms an order and gives its number, by SMS or in a chat: "הזמנתך 1234 התקבלה", "MyShop: your order #1234 is confirmed" | adds the order |
+| An SMS that a company sent under its own name and that confirms an order with no number: "MYSHOP: thank you for your purchase" | adds the order |
 | The same order told again, by the other route or a second time | a step in that order's journey, not a second package |
 | An email or a message that names the order and brings a tracking number | the order gets the number and is followed like any package |
 | A later message with no number, from the sender whose one open package this is | a step in its journey |
 
-An email needs the order's number. A text message needs the number or a sender's name ("MyShop"): a confirmation from a plain phone number with no order number says too little to make a package of.
+An email needs the order's number, and so does a message. The one exception is an SMS that a company sent under its own name ("MYSHOP"): the phone network gives such a name to a company, so it says who is writing.
+
+A chat is different. In WhatsApp or Telegram a sender goes by the name that you, or the other side, typed. And "your order was approved" is said there of a booking, a table and a ride as often as of a purchase. So a chat's message with no order number adds nothing. The same goes for a confirmation from a plain phone number. This matters most when the helper is set to pass every message on: then every chat reaches ParcelHub.
 
 ## What does not
 
 - **An order that is not a parcel.** A meal and a food app's receipt, a flight, a hotel, a table, a ticket, a subscription, a licence, an app store's receipt, a gift card, a hosting plan, a taxi. They are confirmed with the very same words, so they are told apart by other words in the message and by the sender's name (`NOT_A_PARCEL` in [`server/orders.py`](../server/orders.py)).
+- **A meal, told by who sends it.** A restaurant's own text message often says only "order 1234 received". That looks exactly like a shop's, so it adds the order. The email of the same order, or your phone's notification of that email, comes from a name that says what is served: a food app, "Maya's Burgers", `mayasburgers@…`, "פיצה רומא". Then the order is taken away again and its number is remembered, whichever of the two comes first. Only an order that is still as it began is taken away: "Ordered", no tracking number, no photo of yours. And only the sender's own name does it, in an SMS, an email or the email app's notification. A word about food in a text does not ("your burger press has shipped"), and a chat's name does not.
 - **An old order.** A confirmation that is more than 7 days old when ParcelHub first reads it adds nothing: that parcel has arrived long ago, or never will. This matters when Gmail is connected for the first time and after an update, when 30 days of email are read at once. The email is kept, and joins the package if a tracking number for that order turns up.
 - **An email about an old order.** "Tell us what you thought of your purchase", "your order was cancelled", "your refund".
 - **A request to pay, and a scam.** See [Tax and fees to pay](PAYMENTS.md).
 - **An advertisement and a sign-in code.**
 - **An email you sent to yourself**: a note, or a digest of your other emails. It quotes what shops wrote and is none of them. A tracking number in it is still taken.
 
-Something will still slip through: a small restaurant that writes "thank you for your order 1234" and nothing else looks exactly like a shop. Delete that package. ParcelHub remembers the order, and its next email does not add it again.
+Something will still slip through: a small restaurant that writes "thank you for your order 1234", and whose name says nothing of food, looks exactly like a shop. Delete that package. ParcelHub remembers the order, and its next email does not add it again.
+
+After an update that makes these rules stricter, the orders that the older rules added and the new ones would not are taken away by themselves, as long as they are still as they began.
 
 ## The order's number
 

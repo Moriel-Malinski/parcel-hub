@@ -240,6 +240,10 @@ def take(subject: str, text: str, sender: str, when: str | None, order_date: str
     if own:
         email_tracking.remember_own(subject)
     else:
+        if orders.serves_meals(sender):
+            # Who serves meals writes about an order: it is a meal. The order that the restaurant's plain text
+            # message started is taken away, and the number is remembered (tracker.not_a_parcel).
+            tracker.not_a_parcel(orders.refs(f"{subject}\n{text}"), orders.names_of(_decode(sender)))
         if not pkg_ids:             # no parcel number in it: is it a new order's confirmation?
             order = order_of(subject, text, store, when, order_date, sender)
             if order:
