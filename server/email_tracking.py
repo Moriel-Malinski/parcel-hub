@@ -241,22 +241,43 @@ def drop_copies(subject: str | None, own: bool = False) -> int:
 REREAD_DAYS = 30        # as far back as the mailbox is read again
 
 
+def person_talking(label: str | None, text: str | None) -> bool:
+    """Was the message of this step a person talking (talk.py)? Judged from how inbox.py labelled it: a company's
+    SMS and the email app's notification are taken at their word, a chat and a plain phone number are anybody."""
+    from . import inbox, talk
+    kind, _, sender = (label or "").partition(" · ")
+    if kind == "Gmail" or (kind == "SMS" and inbox.COMPANY_SENDER_RE.match(sender.strip())):
+        return False
+    return talk.talks(text)
+
+
 def reread_messages() -> int:
     """After an update that reads words differently: the steps that messages made are read again, as far as
-    that is safe. A message's words are kept, so this needs no mailbox. Two corrections are made:
+    that is safe. A message's words are kept, so this needs no mailbox. Three corrections are made:
     - a step that was taken for "on the way" by words that are still in it, and that the rules now read as the
       shop's confirmation of the order ("an update will be sent to you");
     - a step of the last days that said nothing, and that the rules now read as news ("is going out for
-      delivery"). Not one whose link imitates an official site: that one moves no status (inbox.handle).
+      delivery"). Not one whose link imitates an official site: that one moves no status (inbox.handle);
+    - a step of the last days in which a person was talking, in a chat or from a plain phone number, and that
+      was believed: it stays in the journey and says nothing any more. A package that it marked as delivered
+      stays delivered: that is never taken back here.
     Returns how many packages changed."""
     way = [rx for status, rx in RULES if status == S.IN_TRANSIT][-1]
     since = (datetime.now(timezone.utc) - timedelta(days=REREAD_DAYS)).isoformat()
     changed: set[int] = set()
     news: set[int] = set()          # the steps that said nothing and are news now
-    for e in db.query("SELECT e.id, e.package_id, e.description, e.status, p.dest_country FROM events e "
+    for e in db.query("SELECT e.id, e.package_id, e.description, e.carrier FROM events e WHERE e.description LIKE '💬 %' "
+                      "AND e.status IS NOT NULL AND e.time >= ?", (since,)):
+        if person_talking(e["carrier"], _UNSEEN.sub("", e["description"][2:])):
+            with db.tx() as c:
+                c.execute("UPDATE events SET status = NULL WHERE id = ?", (e["id"],))
+            changed.add(e["package_id"])
+    for e in db.query("SELECT e.id, e.package_id, e.description, e.status, e.carrier, p.dest_country FROM events e "
                       "JOIN packages p ON p.id = e.package_id WHERE e.description LIKE '💬 %' "
                       "AND (e.status = ? OR (e.status IS NULL AND e.time >= ?))", (S.IN_TRANSIT, since)):
         text = _UNSEEN.sub("", e["description"][2:])
+        if person_talking(e["carrier"], text):
+            continue                # shown, not believed
         reads = classify("", text)
         if e["status"] == S.IN_TRANSIT:
             if not (way.search(text) and reads == S.PENDING):

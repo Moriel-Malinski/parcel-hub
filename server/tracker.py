@@ -220,14 +220,77 @@ def delete_package(pid: int) -> None:
     # An order that is deleted while it has no parcel number is not a parcel to the reader (a ticket, a plan,
     # something bought for another address). Its next email must not start it again.
     if pkg and pkg["handle_only"] and pkg["order_ref"]:
-        items = [i for i in db.kv_get(DISMISSED_KEY, []) if i["ref"] != pkg["order_ref"]]
-        items.insert(0, {"ref": pkg["order_ref"], "shop": pkg["store"]})
-        db.kv_set(DISMISSED_KEY, items[:KEEP_DISMISSED])
+        _dismiss(pkg["order_ref"], pkg["store"])
+
+
+def _dismiss(ref: str, shop: str | None) -> None:
+    """Remembers that the order with this number, of this shop, is not wanted here."""
+    items = [i for i in db.kv_get(DISMISSED_KEY, []) if (i["ref"], i.get("shop")) != (ref, shop)]
+    items.insert(0, {"ref": ref, "shop": shop})
+    db.kv_set(DISMISSED_KEY, items[:KEEP_DISMISSED])
 
 
 def order_dismissed(found: list[str], shop: str | None) -> bool:
-    """Did the reader delete the order that a text with these order numbers, from this shop, is about?"""
+    """Is the order that a text with these order numbers, from this shop, is about one that is not wanted here?
+    The reader deleted it, or a sender that serves meals told of it (not_a_parcel)."""
     return any(orders.belongs(i["ref"], i.get("shop"), found, shop) for i in db.kv_get(DISMISSED_KEY, []))
+
+
+def _as_it_began(pid: int) -> bool:
+    """Has the reader put nothing of his own into this order? A photo he added says that he wants it."""
+    return not photos.list_of(pid)
+
+
+def not_a_parcel(found: list[str], names: list[str]) -> int:
+    """A sender that serves meals tells of these order numbers: each is a meal, not a parcel (orders.serves_meals).
+
+    A restaurant's own text message says no more than "order 1234 received", so it starts an order like any
+    shop's. The email about the same order, or the notification of it, comes from a name that says what is
+    served. Then the order is taken away, while it is still as it began: "Ordered", no parcel number, nothing of
+    the reader's in it. And the numbers are remembered, as for an order the reader deleted, so that whichever
+    of the two comes second starts nothing. Returns how many orders were taken away.
+
+    Only the sender's own name does this. A word in a text ("your burger press has shipped") can keep an order
+    from starting, and never takes one away.
+    """
+    names = [n for n in names if n][:4]
+    found = found[:4]
+    gone = 0
+    for p in db.query("SELECT id, order_ref, store FROM packages WHERE handle_only = 1 AND archived = 0 AND status = ? "
+                      "AND order_ref IS NOT NULL", (S.PENDING,)):
+        if p["order_ref"] in found and _as_it_began(p["id"]) \
+                and (orders.is_strong(p["order_ref"]) or any(orders.same_shop(p["store"], n) for n in names)):
+            delete_package(p["id"])
+            gone += 1
+    for ref in found:
+        for name in names:
+            _dismiss(ref, name)
+    return gone
+
+
+def forget_non_parcels() -> int:
+    """After an update whose rules start fewer orders: what the older rules started, and the new ones would not,
+    is taken away, as long as it is still as it began ("Ordered", no parcel number, nothing of the reader's in it).
+
+    - An order that a sender who serves meals told of (not_a_parcel).
+    - An order with no order number that a chat started. A chat's name is not a company's (inbox.handle), and
+      with the helper set to pass everything on, any "your order is approved" in a chat used to start one.
+    Returns how many were taken away.
+    """
+    gone = 0
+    for p in db.query("SELECT id, order_ref, store, source FROM packages WHERE handle_only = 1 AND archived = 0 AND status = ?",
+                      (S.PENDING,)):
+        steps = db.query("SELECT description, carrier FROM events WHERE package_id = ?", (p["id"],))
+        told_by = [(e["carrier"] or "").partition(" · ") for e in steps]
+        # Told by a company's SMS, an email, or the email app's notification. Not by a chat: it goes by any name.
+        meal = any(orders.serves_meals(sender) for kind, _, sender in told_by if kind in ("SMS", "Gmail", "Email"))
+        chat_only = (not p["order_ref"] and p["source"] == "sms" and bool(steps)
+                     and all((e["description"] or "").startswith("💬 ") for e in steps)
+                     and all(kind and kind != "SMS" for kind, _, _ in told_by))     # inbox._label: an app's name, or "SMS"
+        if (meal or chat_only) and _as_it_began(p["id"]):
+            delete_package(p["id"])
+            gone += 1
+    return gone
 
 
 def _apply(pkg: dict, res: TrackResult, provider_name: str) -> None:
@@ -466,6 +529,7 @@ def _loop() -> None:
             if db.kv_get("messages_version") != DETECTOR_VERSION:
                 from . import email_tracking
                 email_tracking.reread_messages()
+                forget_non_parcels()        # the orders that the rules of before started, and these would not
                 db.kv_set("messages_version", DETECTOR_VERSION)
             cfg = settings.get_all()
             # Every hour, and right after an update that reads emails differently: what it puts right

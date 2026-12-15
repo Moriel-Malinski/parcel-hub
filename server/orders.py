@@ -14,13 +14,15 @@ platforms word their default messages (docs/ORDERS.md says which); nothing of th
 English is tried on every text, as it turns up everywhere.
 
 Not every order is a parcel: a meal, a flight, a ticket, a subscription and a hosting plan are
-"orders" too. NOT_A_PARCEL keeps the plain ones out. One that slips through is shown as an order
-that stays "Ordered"; deleting it is remembered, and the same order is not started again.
+"orders" too. NOT_A_PARCEL keeps the plain ones out, and so does a sender whose own name says that
+it serves meals (serves_meals). One that slips through is shown as an order that stays "Ordered";
+deleting it is remembered, and the same order is not started again.
 
 This module only reads text. It must not import the rest of the server.
 """
 import re
 from datetime import datetime, timedelta, timezone
+from email.utils import parseaddr
 
 
 def _rx(*parts: str) -> re.Pattern:
@@ -193,10 +195,29 @@ NOT_A_PARCEL = _rx(
 )
 
 
+# A meal, told by who sends it. A restaurant's own text message often says no more than "order 1234 received", and
+# who sent it says the rest: a food app, or a name that says what is served. The words are looked for inside a name
+# as well. An address has no spaces ("mayasburgers@..."), and the sender of a text message has room for eleven
+# letters ("PIZZAROMA"). A few names only look like food: a town's people ("Hamburger Sparkasse"), "Pizzazz",
+# "Sushil", and in Hebrew a company that distributes ("מפיצה").
+_FOOD_APP = _rx(r"\bwolt\b", r"\buber ?eats\b", r"\bdoordash\b", r"\bdeliveroo\b", r"\bjust ?eat\b", r"\bglovo\b", r"\bfoodpanda\b",
+                r"\b10bis\b", r"\btenbis\b", r"\bgrubhub\b", r"\bpostmates\b", r"\binstacart\b", r"\bswiggy\b", r"\bzomato\b", r"\brappi\b",
+                r"\bifood\b", r"\blieferando\b", r"\byemeksepeti\b", r"\btalabat\b", r"משלוחה", r"תן ביס")
+_SERVES = _rx(r"burgers", r"(?<![a-z])burger", r"pizza(?!zz)", r"pizzeria", r"sushi(?!l)", r"kebab", r"falafel", r"sha?w[ae]rma", r"hummus",
+              r"steakhouse", r"trattoria", r"ristorante", r"restaurant", r"bistro",
+              r"מסעד", r"(?<!מ)פיצ[הר]", r"בורגר", r"סושי", r"פלאפל", r"שו?וארמ")
+
+
+def serves_meals(sender: str | None) -> bool:
+    """Does the sender's own name say that it serves meals? "Wolt", "Maya's Burgers", "mayasburgers@...", "פיצה רומא"."""
+    name = sender or ""
+    return bool(_FOOD_APP.search(name) or _SERVES.search(name))
+
+
 def is_not_a_parcel(subject: str | None, body: str | None = None, sender: str | None = None) -> bool:
     """A meal, a trip, a ticket, something to download, or a word about an old order. The sender's name counts too:
     a food app's receipt says "thank you for your order" like any shop's."""
-    return bool(NOT_A_PARCEL.search(f"{sender or ''}\n{subject or ''}\n{(body or '')[:1500]}"))
+    return serves_meals(sender) or bool(NOT_A_PARCEL.search(f"{sender or ''}\n{subject or ''}\n{(body or '')[:1500]}"))
 
 
 # ---------- the order's number ----------
@@ -256,6 +277,29 @@ def same_shop(a: str | None, b: str | None) -> bool:
     """ "MYSHOP" the sender of a message and "MyShop" the sender of an email are one shop."""
     a, b = _squeeze(a), _squeeze(b)
     return len(a) >= 3 and len(b) >= 3 and (a == b or a in b or b in a)
+
+
+# The box an email comes from, when it is a box every shop has: it names nobody.
+_ANY_SHOPS_BOX = {"orders", "order", "info", "noreply", "no-reply", "donotreply", "do-not-reply", "sales", "support", "service", "shop",
+                  "store", "mail", "hello", "hi", "contact", "admin", "team", "news", "billing", "office", "help", "notifications",
+                  "notification", "customerservice", "customercare"}
+_ANY_SITES_END = {"co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"}     # "lamp-house.co.uk": the shop is "lamp-house"
+
+
+def names_of(sender: str | None) -> list[str]:
+    """The names an email's sender goes by: the name it shows, the box it writes from, and its site's own name.
+
+    A shop on a shared platform writes from "mayasburgers@shop-platform.example" and shows no name: the box is the
+    shop. A sender with no address in it (the sender of a text message) goes by that name alone."""
+    name, address = parseaddr(sender or "")
+    if "@" not in address:
+        return [n for n in [" ".join((sender or "").split())] if n]
+    box, _, host = address.lower().partition("@")
+    labels = [part for part in host.split(".") if part][:-1]
+    if len(labels) > 1 and labels[-1] in _ANY_SITES_END:
+        labels = labels[:-1]
+    names = [name.strip(' "\''), "" if box in _ANY_SHOPS_BOX else box, labels[-1] if labels else ""]
+    return [n for n in dict.fromkeys(names) if n]
 
 
 def belongs(order_ref: str | None, shop: str | None, found: list[str], sender: str | None) -> bool:

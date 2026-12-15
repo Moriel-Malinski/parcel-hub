@@ -66,7 +66,7 @@ The helper uses the same address your phone used to open ParcelHub. If you want 
 | mentions the tracking number or order number of one of your packages | adds it as a step in that package's journey, marked 💬 |
 | is about a delivery and has a tracking number ParcelHub doesn't know | adds that package |
 | names a parcel and gives the courier's own number, in the courier's words: "משלוח מספר 123456789", "חבילתך מס' 87654321", "parcel no. 4455667788" | adds that package. Its journey is told by the messages: see [Deliveries inside your country](#deliveries-inside-your-country) |
-| is a shop's confirmation of an order: "הזמנתך 1234 התקבלה", "your order #1234 is confirmed", "thank you for your purchase" | adds the order as a package marked "Ordered", with no tracking number yet. The shop's emails and later messages about that order join it, and so does the tracking number when it comes: see [Orders](ORDERS.md). A meal, a ticket and a subscription add nothing |
+| is a shop's confirmation of an order and gives the order's number, or is an SMS a company sent under its name: "הזמנתך 1234 התקבלה", "your order #1234 is confirmed", "thank you for your purchase" | adds the order as a package marked "Ordered", with no tracking number yet. The shop's emails and later messages about that order join it, and so does the tracking number when it comes: see [Orders](ORDERS.md). A meal, a ticket and a subscription add nothing |
 | has no number, and comes from a sender that has been telling about one open package | adds it as a step in that package's journey |
 | has no number, is an SMS a company sent under its name, and says "parcel" plainly: "החבילה שלך נאספה ותגיע בימים הקרובים" | adds a package with no number yet, named after the sender. When that sender tells the number, the package gets it |
 | is a notification of the phone's Gmail app, and Gmail is connected to ParcelHub | makes ParcelHub read the mailbox right away. The email itself is what counts: see [Gmail on the phone](#gmail-on-the-phone) |
@@ -79,6 +79,31 @@ A request to pay on one of your packages is shown there with a button to the off
 While ParcelHub cannot be reached (you are away without Tailscale, or the computer is asleep), messages wait on the phone and are sent later.
 
 *Settings → Messages from the phone* shows the latest messages that arrived and what was done with each.
+
+## Who is speaking
+
+An email is written by a shop's system. So is an SMS that a company sends under its own name ("CHEETAH"). ParcelHub takes both at their word.
+
+A chat is written by anybody: a courier's system, a shop's owner, a friend, a family group. So is an SMS from a plain phone number. People ask about a parcel, joke about it, guess where it is, and tell of their own parcels. So such a message is read twice: for what it says, and for how it says it. It is **a person talking** when it has one of these marks:
+
+- laughter ("חחח", "lol", "haha", a laughing face). A parcel, a lorry or a waving hand is no such mark: shops send those;
+- a question, in a short message that does not go on to say where to turn (a link, a phone number);
+- the words of a chat between people ("אחי", "וואלה", "bro");
+- a parcel of the writer's own, or having received or ordered something ("my order came", "קיבלתי");
+- a guess ("maybe", "I think", "נראה לי").
+
+What a person says about a parcel is shown, and it is not believed:
+
+| A person's message that… | What ParcelHub does |
+|---|---|
+| names one of your packages by its number | adds it as a step, marked 💬. The package's status does not move |
+| gives a tracking number in a shape that only tracking numbers have (`RR123456785IL`, `LP…`, `1Z…`) | adds that package, with no status. The tracking site says where it is |
+| gives a courier's own number, or confirms an order | nothing: those are digits and words that anybody types |
+| has no number | nothing. Having once talked about a parcel does not make the sender its courier |
+
+A courier who writes from his own phone is a person too, and his message is news: "the parcel is with me, I am on my way to you" has none of the marks. So "I" alone is no mark.
+
+This has a limit that no rule can lift: a plain sentence that is simply wrong ("your parcel was delivered", with the right number, and nothing else) reads exactly like a true one. The marks catch talk, jokes and questions. Other languages than Hebrew and English are read by laughter and questions only.
 
 ## Gmail on the phone
 

@@ -8,7 +8,7 @@ and phone numbers don't end up as packages.
 import re
 
 # Bump when detection improves: Gmail emails that were already checked get checked again.
-DETECTOR_VERSION = 8
+DETECTOR_VERSION = 10
 
 # UPU S10: 2 letters, 8 digits + check digit, 2-letter country (e.g. RR123456785IL)
 S10_RE = re.compile(r"\b([A-Z]{2})(\d{8})(\d)([A-Z]{2})\b")
@@ -65,6 +65,13 @@ def s10_valid(number: str) -> bool:
     c = 11 - (total % 11)
     c = 0 if c == 10 else 5 if c == 11 else c
     return c == check
+
+
+def is_strong(number: str | None) -> bool:
+    """A number in a shape that only a tracking number has: its check digit holds (RR123456785IL), or it carries a
+    carrier's own prefix (1Z..., LP...). A run of digits after the words "tracking number" is not: anybody types one."""
+    n = (number or "").strip().upper()
+    return bool(n) and (s10_valid(n) or any(rx.fullmatch(n) for _, rx in STRONG_PATTERNS))
 
 
 def guess_carrier(number: str) -> str | None:
